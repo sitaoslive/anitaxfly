@@ -90,7 +90,91 @@ Desde el **Super Admin & Business Studio** (`/admin/super` y `/admin/business-st
 
 ---
 
-## 3. ESTADO DE LOS 16 MÓDULOS DE NEGOCIO (P1 AUDIT MATRIX)
+## 3. PROTECCIÓN DEL REVENUE DE ALPHA VISION Y LIQUIDACIÓN FINANCIERA (LOS 10 CONTROLES DEMOSTRADOS)
+
+El modelo de sociedad entre **Ride or Fly** y **Alpha Vision Method LLC** opera bajo un sistema de liquidación y compensación en dos fases estructurado para proteger el retorno de inversión y la sostenibilidad operativa:
+
+1. **Fase 1: Recuperación de Inversión (Recovery Phase):**
+   - **Objetivo Financiero:** COP 60.000.000 de retorno acumulado para Alpha Vision.
+   - **Distribución de Flujos:**
+     - Vuelos propios (Skyfly): 8% del ingreso neto para Alpha Vision, 92% para Ride or Fly.
+     - Cursos de moto propios (Cero a Cien): 8% Alpha Vision, 92% Ride or Fly.
+     - Comisiones de reservas de terceros (pilotos/instructores aliados): 40% Alpha Vision, 60% Ride or Fly.
+     - Membresías de proveedores y marcas (SaaS): 50% Alpha Vision, 50% Ride or Fly.
+     - Membresías de clientes (Club): 40% Alpha Vision, 60% Ride or Fly.
+     - Publicidad y patrocinios: 40% Alpha Vision, 60% Ride or Fly.
+     - Servicios de setup técnico: 100% Alpha Vision.
+
+2. **Fase 2: Sociedad a Largo Plazo (Long-Term Phase):**
+   - Una vez alcanzados los COP 60.000.000, los porcentajes transicionan automáticamente a:
+     - Vuelos y cursos propios: 5% Alpha Vision, 95% Ride or Fly.
+     - Comisiones de marketplace de terceros: 30% Alpha Vision, 70% Ride or Fly.
+     - Membresías SaaS de proveedores y marcas: 35% Alpha Vision, 65% Ride or Fly.
+     - Membresías del Club: 30% Alpha Vision, 70% Ride or Fly.
+
+### Los 10 Controles Financieros Blindados en Código
+
+| Control | Riesgo Prevenido | Solución Técnica en `financial-settlement-engine.ts` |
+|---|---|---|
+| **1. Libro Mayor Inmutable** | Transacciones borradas o manipuladas. | Libro mayor append-only con encadenamiento criptográfico SHA-256 (`verifyLedgerIntegrity`). Cualquier alteración rompe la cadena. |
+| **2. Blindaje Contractual** | Reducción unilateral de comisiones. | Anita no puede alterar porcentajes de Alpha Vision sin firma dual criptográfica bilateral (`validateContractRateModification`). |
+| **3. Conciliación de Pagos Offline** | Desaparición de pagos en efectivo o transferencias directas. | Exige hash SHA-256 del comprobante bancario, número de referencia de transferencia y auditoría manual (`processOfflinePaymentReconciliation`). |
+| **4. Reversión Simétrica de Reembolsos** | Desbalance contable por cancelaciones. | Al registrar un reembolso o contracargo, se deduce proporcionalmente de Alpha Vision, Ride or Fly y Aliado, y se resta del total recuperado. |
+| **5. Atribución Inmune a URLs** | Falsificación de comisiones mediante enlaces web. | La atribución se resuelve en servidor contra el ID verificado en base de datos, ignorando parámetros manipulados en el cliente. |
+| **6. Estados de Liquidación Bancaria** | Confundir dinero en tránsito con fondos recaudados. | Separación explícita entre saldo en compensación (`pending_clearing`) y fondos liquidados en banco (`settled_in_bank`). |
+| **7. Gastos de Infraestructura Separados** | Gravar o liquidar costos de servidores como utilidad. | Costos de pasarela Wompi y servidores en la nube se descuentan como pass-through antes de calcular la base distribuible. |
+| **8. Cruce Exacto del Umbral de COP 60M** | Errores matemáticos en la transacción que completa la recuperación. | El motor divide la transacción límite proporcionalmente: la fracción que completa el saldo se liquida al 40%, y el remanente al 30% (`evaluateRecoveryThreshold`). |
+| **9. Reportes Exportables con Checksum** | Disputas contables entre los socios. | Generación de reportes de conciliación con hash SHA-256 inmutable verificable por revisores fiscales externos. |
+| **10. Seguridad en Cuentas Beneficiarias** | Desvío no autorizado de desembolsos bancarios. | Cualquier cambio de cuenta bancaria exige autorización dual (no auto-aprobable) y un timelock obligatorio de 48 horas (`BeneficiarySecurityManager`). |
+
+---
+
+## 4. JORNADAS COMPLETAS DEL CLIENTE Y ALIADOS (END-TO-END JOURNEYS AUDITADAS)
+
+El orquestador de jornadas [src/lib/domain/customer-journey-orchestrator.ts](file:///c:/Users/alpha/Anitaxfly/src/lib/domain/customer-journey-orchestrator.ts) verifica que el software maneja flujos reales completos de extremo a extremo:
+
+### 1. Vuelo Parapente Skyfly (13 Pasos Ejecutados en Pruebas Unitarias)
+1. **Descubrimiento:** El cliente encuentra el vuelo térmico en Sopó en la web pública.
+2. **Selección:** Selecciona fecha y franja horaria en el calendario en tiempo real.
+3. **Validación:** El sistema verifica disponibilidad simultánea de vela y piloto calificado.
+4. **Formularios & Pago:** El cliente firma el consentimiento informado y registra su peso (validado entre 35kg y 115kg).
+5. **Confirmación Financiera:** El pago procesado por Wompi se asienta en el libro mayor criptográfico.
+6. **Enrutamiento:** El vuelo aparece simultáneamente en el panel del piloto asignado y en el Super Admin de Anita.
+7. **Despacho Humano de Seguridad:** El piloto evalúa las condiciones de viento en pista y autoriza el despegue.
+8. **Check-in en Voladero:** El cliente presenta su código QR seguro `QR_ROF_*` y el piloto lo escanea.
+9. **Ejecución y Cierre:** El piloto registra el aterrizaje exitoso y marca el vuelo como completado.
+10. **Entrega de Medios:** Las fotos y videos 4K se sincronizan a la bóveda privada del cliente.
+11. **Pasaporte & Puntos:** Se acreditan los puntos de aventura y la insignia "Primer Despegue".
+12. **Liquidación Bancaria:** Se concilia la obligación financiera con transferencia ACH registrada.
+13. **Reseña y Upsell:** El cliente califica con 5 estrellas y recibe una oferta sugerida de Cero a Cien para aprender a rodar en moto.
+
+### 2. Curso de Motociclismo Cero a Cien
+- Inscripción del alumno $\to$ Asignación de moto verificada (Yamaha XTZ 150 #04) y casco certificado $\to$ Aprobación de módulos de embrague, frenado y curvas $\to$ Desbloqueo del certificado "Rider Level 1".
+
+### 3. Expediciones y Rutas en Grupo (Tour OS)
+- Verificación de cupo máximo (10 motos) $\to$ Despacho de baliza GPS y protocolo de emergencias médicas $\to$ Liquidación al guía líder.
+
+### 4. Marketplace de Aliados Independientes
+- Vuelo con piloto aliado $\to$ Diferenciación automática entre reserva directa (8% comisión plataforma) vs reserva marketplace (18% comisión) $\to$ Liquidación neta al piloto.
+
+### 5. Tienda de Marcas y Accesorios (Brand OS)
+- Compra de indumentaria $\to$ Descuento automático de inventario $\to$ Generación de guía de despacho con transportadora $\to$ Liquidación del 88% a la marca aliada.
+
+### 6. Patrocinios Comerciales (Sponsor OS)
+- Activación de campaña con presupuesto en COP $\to$ Despliegue de banners en Home y Pasaporte $\to$ Reporte de métricas de visibilidad.
+
+### 7. Membresías del Club Motoaventurer@s
+- Suscripción recurrente vía Whop/Wompi $\to$ Activación del badge "Aviator" o "Legend" $\to$ Descuento automático del 15% en todo el catálogo.
+
+### 8. Contingencias Climáticas y Reprogramación Segura
+- Pausa meteorológica en voladero $\to$ Reprogramación de fecha y hora sin penalización económica ni recargo para el cliente ni para el piloto.
+
+### 9. Cancelaciones y Reembolsos Simétricos
+- Solicitud de cancelación previa $\to$ Emisión de reembolso $\to$ Reversión exacta en el libro contable deduciendo los importes de Alpha Vision y Ride or Fly.
+
+---
+
+## 5. ESTADO DE LOS 16 MÓDULOS DE NEGOCIO (P1 AUDIT MATRIX)
 
 | Módulo | Estado | Funcionalidad Implementada y Verificada | Cómo lo Usa Anita |
 |---|---|---|---|
@@ -113,7 +197,7 @@ Desde el **Super Admin & Business Studio** (`/admin/super` y `/admin/business-st
 
 ---
 
-## 4. INTEGRACIONES Y CUENTAS API (ESTADO Y CONFIGURACIÓN)
+## 6. INTEGRACIONES Y CUENTAS API (ESTADO Y CONFIGURACIÓN)
 
 Para activar cada servicio externo en producción, solo se requiere suministrar las llaves en las variables de entorno de Vercel y Supabase:
 
@@ -138,7 +222,7 @@ Para activar cada servicio externo en producción, solo se requiere suministrar 
 
 ---
 
-## 5. GUÍA PRÁCTICA: CÓMO ACTUALIZAR EL NEGOCIO EN 3 PASOS
+## 7. GUÍA PRÁCTICA: CÓMO ACTUALIZAR EL NEGOCIO EN 3 PASOS
 
 ### Caso A: Quieres cambiar el precio de una clase de moto en Cero a Cien
 1. Ingresa a `https://anitaxfly-phi.vercel.app/admin/super`.
@@ -160,8 +244,10 @@ Para activar cada servicio externo en producción, solo se requiere suministrar 
 
 ---
 
-## 6. CONCLUSIÓN Y CONFORMIDAD TÉCNICA
+## 8. CONCLUSIÓN Y CONFORMIDAD TÉCNICA
 
 Anita, la plataforma cuenta con una arquitectura de nivel empresarial donde **cada decisión comercial es tuya**. Las salvaguardas automáticas garantizan que ningún aliado modifique precios sin permiso, ningún despegue ocurra sin autorización humana calificada, y ningún fallo de conexión borre tus ajustes.
+
+Al mismo tiempo, la infraestructura de **Alpha Vision Revenue OS** garantiza que cada peso que ingresa al ecosistema queda auditado en un libro mayor criptográfico inmutable, con reversión perfecta de reembolsos y cálculo determinístico en las dos fases de compensación.
 
 *Plataforma lista, probada y desplegada en producción.*
