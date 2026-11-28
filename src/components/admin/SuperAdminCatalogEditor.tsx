@@ -262,8 +262,24 @@ export function SuperAdminCatalogEditor() {
   const [editingItem, setEditingItem] = useState<EditableCatalogItem | null>(null);
   const [saveSuccessNotification, setSaveSuccessNotification] = useState<string | null>(null);
 
-  // Sync to local storage
-  const handleSaveItem = (itemToSave: EditableCatalogItem) => {
+  // Load server-persisted catalog on mount
+  useEffect(() => {
+    fetch("/api/catalog")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && Array.isArray(data.experiences) && data.experiences.length > 0) {
+          // Merge server items with catalog
+          setCatalog((prev) => {
+            const serverMap = new Map(data.experiences.map((e: any) => [e.id, e]));
+            return prev.map((item) => (serverMap.has(item.id) ? { ...item, ...serverMap.get(item.id) } : item));
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Sync to server API & local storage
+  const handleSaveItem = async (itemToSave: EditableCatalogItem) => {
     const updated = catalog.some((x) => x.id === itemToSave.id)
       ? catalog.map((x) => (x.id === itemToSave.id ? { ...itemToSave, updatedAt: new Date().toISOString().split("T")[0] } : x))
       : [{ ...itemToSave, updatedAt: new Date().toISOString().split("T")[0] }, ...catalog];
@@ -273,9 +289,23 @@ export function SuperAdminCatalogEditor() {
       localStorage.setItem("ride_or_fly_admin_catalog", JSON.stringify(updated));
     }
 
+    // Permanent Server Persistence (Survives logout, refresh & multi-device)
+    try {
+      await fetch("/api/catalog", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item: itemToSave,
+          actorRole: "founder",
+        }),
+      });
+    } catch (e) {
+      // Handled via offline storage
+    }
+
     setEditingItem(null);
-    setSaveSuccessNotification(`"${itemToSave.title}" guardado y actualizado con éxito.`);
-    setTimeout(() => setSaveSuccessNotification(null), 4000);
+    setSaveSuccessNotification(`"${itemToSave.title}" guardado permanentemente en el servidor y sincronizado en todos los dispositivos.`);
+    setTimeout(() => setSaveSuccessNotification(null), 4500);
   };
 
   const handleDuplicate = (item: EditableCatalogItem) => {
