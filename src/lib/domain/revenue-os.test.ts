@@ -4,6 +4,8 @@ import {
   calculateProviderUpgradeSavings,
   calculateRevenueForecast,
   determinePaymentRoute,
+  calculateCategoryAllocation,
+  evaluateRecoveryThreshold,
   PROVIDER_PLANS,
   BRAND_PLANS,
   SETUP_FEE_CATALOG,
@@ -177,5 +179,57 @@ describe("REVENUE OS & SUPER ADMIN 4.0 DOMAIN TESTS", () => {
     const subRoute = determinePaymentRoute("club_subscription", "COP");
     expect(subRoute.processor).toBe("whop");
     expect(subRoute.supportsConnectedSplit).toBe(true);
+  });
+
+  // =========================================================================
+  // TEST 6: Versioned Agreement Recovery vs Long-Term Rates (Master Prompt 11, Section 20)
+  // =========================================================================
+  it("computes exact category revenue shares for Recovery and Long-Term phases", () => {
+    // 1. Own flight (COP 250.000): Recovery rate 8% = $20.000 COP; Long-term rate 5% = $12.500 COP
+    const flightRecovery = calculateCategoryAllocation("own_flights", 250000, { phase: "recovery" });
+    expect(flightRecovery.appliedRatePercent).toBe(8);
+    expect(flightRecovery.alphaVisionAllocationCop).toBe(20000);
+    expect(flightRecovery.rideOrFlyAllocationCop).toBe(230000);
+
+    const flightLongTerm = calculateCategoryAllocation("own_flights", 250000, { phase: "long_term" });
+    expect(flightLongTerm.appliedRatePercent).toBe(5);
+    expect(flightLongTerm.alphaVisionAllocationCop).toBe(12500);
+    expect(flightLongTerm.rideOrFlyAllocationCop).toBe(237500);
+
+    // 2. Customer Club (COP 29.900): Recovery 40% = $11.960 COP; Long-term 30% = $8.970 COP
+    const clubRecovery = calculateCategoryAllocation("customer_club", 29900, { phase: "recovery" });
+    expect(clubRecovery.appliedRatePercent).toBe(40);
+    expect(clubRecovery.alphaVisionAllocationCop).toBe(11960);
+
+    const clubLongTerm = calculateCategoryAllocation("customer_club", 29900, { phase: "long_term" });
+    expect(clubLongTerm.appliedRatePercent).toBe(30);
+    expect(clubLongTerm.alphaVisionAllocationCop).toBe(8970);
+
+    // 3. Setup Services delivered exclusively by Alpha Vision: 100% allocation
+    const setup = calculateCategoryAllocation("setup_services", 399000);
+    expect(setup.appliedRatePercent).toBe(100);
+    expect(setup.alphaVisionAllocationCop).toBe(399000);
+    expect(setup.rideOrFlyAllocationCop).toBe(0);
+  });
+
+  // =========================================================================
+  // TEST 7: Investment Recovery Target (COP 60,000,000) & Threshold Crossing
+  // =========================================================================
+  it("tracks the COP 60.000.000 recovery target and activates long-term rates upon completion", () => {
+    // Initial state: $50.000.000 COP already recovered out of $60.000.000
+    const eval1 = evaluateRecoveryThreshold(50000000, 5000000);
+    expect(eval1.creditedToRecoveryCop).toBe(5000000);
+    expect(eval1.newRecoveredTotalCop).toBe(55000000);
+    expect(eval1.remainingRecoveryBalanceCop).toBe(5000000);
+    expect(eval1.recoveryCompleted).toBe(false);
+    expect(eval1.phaseAfterTransaction).toBe("recovery");
+
+    // Crossing transaction: $55.000.000 current + $10.000.000 incoming
+    const evalCross = evaluateRecoveryThreshold(55000000, 10000000);
+    expect(evalCross.creditedToRecoveryCop).toBe(5000000); // Only remaining $5M is credited
+    expect(evalCross.newRecoveredTotalCop).toBe(60000000);
+    expect(evalCross.remainingRecoveryBalanceCop).toBe(0);
+    expect(evalCross.recoveryCompleted).toBe(true);
+    expect(evalCross.phaseAfterTransaction).toBe("long_term");
   });
 });

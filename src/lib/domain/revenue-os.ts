@@ -646,3 +646,169 @@ export function determinePaymentRoute(
     reason: "Standard multi-currency digital checkout with platform fee transfer",
   };
 }
+
+// ============================================================================
+// 7. ALPHA VISION VERSIONED PARTNERSHIP AGREEMENT & RECOVERY ENGINE (MASTER PROMPT 11, SECTION 20)
+// ============================================================================
+
+export type RevenueCategory =
+  | "own_flights"
+  | "own_courses"
+  | "own_tours"
+  | "third_party_booking_commissions"
+  | "third_party_product_commissions"
+  | "provider_memberships"
+  | "brand_memberships"
+  | "customer_club"
+  | "advertising"
+  | "sponsorship_management"
+  | "software_addons"
+  | "white_label_licensing"
+  | "setup_services"
+  | "joint_digital_products"
+  | "dealership_leads";
+
+export interface PartnershipAgreementRates {
+  own_flights: number;
+  own_courses: number;
+  own_tours: number;
+  third_party_booking_commissions: number;
+  third_party_product_commissions: number;
+  provider_memberships: number;
+  brand_memberships: number;
+  customer_club: number;
+  advertising: number;
+  sponsorship_management: number;
+  software_addons: number;
+  white_label_licensing: number;
+  setup_services: number;
+  joint_digital_products: number;
+  dealership_leads: number;
+}
+
+/**
+ * Draft Recovery-Phase Rates (until COP 60,000,000 recovery target is reached)
+ */
+export const RECOVERY_PHASE_RATES: PartnershipAgreementRates = {
+  own_flights: 8,
+  own_courses: 8,
+  own_tours: 8,
+  third_party_booking_commissions: 40,
+  third_party_product_commissions: 40,
+  provider_memberships: 50,
+  brand_memberships: 50,
+  customer_club: 40,
+  advertising: 40,
+  sponsorship_management: 35,
+  software_addons: 60,
+  white_label_licensing: 70,
+  setup_services: 100,
+  joint_digital_products: 30,
+  dealership_leads: 30,
+};
+
+/**
+ * Draft Long-Term Rates (after recovery target is achieved)
+ */
+export const LONG_TERM_RATES: PartnershipAgreementRates = {
+  own_flights: 5,
+  own_courses: 5,
+  own_tours: 5,
+  third_party_booking_commissions: 30,
+  third_party_product_commissions: 30,
+  provider_memberships: 35,
+  brand_memberships: 35,
+  customer_club: 30,
+  advertising: 30,
+  sponsorship_management: 25,
+  software_addons: 50,
+  white_label_licensing: 70,
+  setup_services: 100,
+  joint_digital_products: 30,
+  dealership_leads: 30,
+};
+
+export const RECOVERY_TARGET_COP = 60000000;
+export const AGREEMENT_INITIAL_TERM_MONTHS = 36;
+
+export interface CategoryAllocationResult {
+  category: RevenueCategory;
+  phase: "recovery" | "long_term";
+  grossAmountCop: number;
+  passThroughCop: number;
+  deductionsCop: number;
+  eligibleBaseCop: number;
+  appliedRatePercent: number;
+  alphaVisionAllocationCop: number;
+  rideOrFlyAllocationCop: number;
+}
+
+export function calculateCategoryAllocation(
+  category: RevenueCategory,
+  grossAmountCop: number,
+  options: {
+    phase?: "recovery" | "long_term";
+    passThroughCop?: number;
+    deductionsCop?: number;
+  } = {}
+): CategoryAllocationResult {
+  const phase = options.phase || "recovery";
+  const passThrough = Math.max(0, options.passThroughCop || 0);
+  const deductions = Math.max(0, options.deductionsCop || 0);
+  const eligibleBase = Math.max(0, grossAmountCop - passThrough - deductions);
+
+  const rateTable = phase === "recovery" ? RECOVERY_PHASE_RATES : LONG_TERM_RATES;
+  const appliedRate = rateTable[category] ?? (phase === "recovery" ? 40 : 30);
+
+  const alphaShare = Math.round((eligibleBase * appliedRate) / 100);
+  const rideOrFlyShare = eligibleBase - alphaShare;
+
+  return {
+    category,
+    phase,
+    grossAmountCop,
+    passThroughCop: passThrough,
+    deductionsCop: deductions,
+    eligibleBaseCop: eligibleBase,
+    appliedRatePercent: appliedRate,
+    alphaVisionAllocationCop: alphaShare,
+    rideOrFlyAllocationCop: rideOrFlyShare,
+  };
+}
+
+export interface RecoveryThresholdEvaluation {
+  initialRecoveredCop: number;
+  incomingAllocationCop: number;
+  targetCop: number;
+  creditedToRecoveryCop: number;
+  newRecoveredTotalCop: number;
+  remainingRecoveryBalanceCop: number;
+  recoveryCompleted: boolean;
+  phaseAfterTransaction: "recovery" | "long_term";
+}
+
+export function evaluateRecoveryThreshold(
+  initialRecoveredCop: number,
+  incomingAllocationCop: number,
+  targetCop: number = RECOVERY_TARGET_COP
+): RecoveryThresholdEvaluation {
+  const current = Math.max(0, initialRecoveredCop);
+  const incoming = Math.max(0, incomingAllocationCop);
+  const remainingBefore = Math.max(0, targetCop - current);
+
+  const credited = Math.min(incoming, remainingBefore);
+  const newTotal = current + credited;
+  const remainingAfter = Math.max(0, targetCop - newTotal);
+  const completed = newTotal >= targetCop;
+
+  return {
+    initialRecoveredCop: current,
+    incomingAllocationCop: incoming,
+    targetCop,
+    creditedToRecoveryCop: credited,
+    newRecoveredTotalCop: newTotal,
+    remainingRecoveryBalanceCop: remainingAfter,
+    recoveryCompleted: completed,
+    phaseAfterTransaction: completed ? "long_term" : "recovery",
+  };
+}
