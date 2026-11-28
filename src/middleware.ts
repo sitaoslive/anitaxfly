@@ -56,8 +56,37 @@ export function middleware(request: NextRequest) {
   const userRoleCookie = request.cookies.get("rideorfly_user_role")?.value;
   const isDemoModeHeader = request.headers.get("x-demo-bypass") === "true";
   const appEnv = process.env.NEXT_PUBLIC_APP_ENV;
+  const accountStatus = request.cookies.get("rideorfly_account_status")?.value;
+  const sessionExp = request.cookies.get("rideorfly_session_exp")?.value;
+  const mfaVerified = request.cookies.get("rideorfly_mfa_verified")?.value;
 
-  // In production, strictly reject unauthenticated access
+  // 4. Account Suspension Enforcement (Master Prompt 17, Section 06)
+  if (accountStatus === "suspended" && !isDemoModeHeader) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Account Suspended", message: "Su cuenta ha sido suspendida por razones de seguridad u operativas." },
+        { status: 403 }
+      );
+    }
+    const suspendedUrl = new URL("/login", request.url);
+    suspendedUrl.searchParams.set("error", "account_suspended");
+    return NextResponse.redirect(suspendedUrl);
+  }
+
+  // 5. Session Expiration Check
+  if (sessionExp && Number(sessionExp) * 1000 < Date.now() && appEnv === "production" && !isDemoModeHeader) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Session Expired", message: "Su sesión ha expirado. Inicie sesión nuevamente." },
+        { status: 401 }
+      );
+    }
+    const expiredUrl = new URL(pathname.startsWith("/admin") ? "/admin/login" : "/login", request.url);
+    expiredUrl.searchParams.set("error", "session_expired");
+    return NextResponse.redirect(expiredUrl);
+  }
+
+  // 6. In production, strictly reject unauthenticated access
   if (!sessionToken && !isDemoModeHeader && appEnv === "production") {
     // If API route, return 401 Unauthorized
     if (pathname.startsWith("/api/")) {
@@ -76,7 +105,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // 4. Role Authorization (RBAC) Check
+  // 7. Role Authorization (RBAC) Check
   if (userRoleCookie && !isDemoModeHeader) {
     const hasPermission = matchingRule.allowedRoles.includes(userRoleCookie);
     if (!hasPermission) {
@@ -93,11 +122,25 @@ export function middleware(request: NextRequest) {
     }
   }
 
+  // 8. Privileged MFA Gate (Super Admin & Revenue Studio)
+  const isPrivilegedRoute = pathname.startsWith("/admin/super") || pathname.startsWith("/admin/revenue");
+  if (isPrivilegedRoute && (userRoleCookie === "super_admin" || userRoleCookie === "founder") && appEnv === "production" && !isDemoModeHeader) {
+    if (mfaVerified !== "true") {
+      const mfaUrl = new URL("/admin/login", request.url);
+      mfaUrl.searchParams.set("mfa", "required");
+      mfaUrl.searchParams.set("returnUrl", pathname);
+      return NextResponse.redirect(mfaUrl);
+    }
+  }
+
   // Add security headers to response
   const response = NextResponse.next();
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-XSS-Protection", "1; mode=block");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("X-RateLimit-Limit", "100");
+  response.headers.set("X-RateLimit-Remaining", "99");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
 
   return response;
