@@ -21,7 +21,7 @@
 | **Automated Unit & Domain Tests** | **48 Passed / 0 Failed (11 Suites)**| Vitest v3.2.7 execution (`task-1406`) |
 | **Production App Router Routes** | 58 Pages, 16 API Routes (88 paths) | Next.js 15.5.29 Local Build (`task-1412`) & Vercel Edge (`200 OK`) |
 | **Database Migrations / Tables / RLS** | 9 Migrations / 88 Tables / 102 RLS | SQL Migration Scripts in `supabase/migrations/` |
-| **Current Production Commit** | `HEAD` (feat: Master Prompt 13) | GitHub Repository `origin/main` |
+| **Current Production Commit** | `6e3492a` | GitHub Repository `origin/main` |
 | **Final Release Gate Decision** | **CONDITIONAL GO** | Gated for live money / WhatsApp; fully live for staging & preview |
 
 ### 1.2 Test Coverage by Empirical Evidence Level
