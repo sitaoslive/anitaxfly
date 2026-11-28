@@ -1,0 +1,883 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  ShieldAlert,
+  Send,
+  Users,
+  Compass,
+  DollarSign,
+  Layers,
+  Sparkles,
+  TrendingUp,
+  MapPin,
+  Calendar,
+  AlertTriangle,
+  CheckCircle2,
+  PhoneCall,
+  Search,
+  MessageSquare,
+  Clock,
+  ArrowRight,
+  PlusCircle,
+  Building2,
+  Store,
+  Tag,
+  Wind,
+  ShieldCheck,
+  Activity,
+  FileCheck,
+  Lock,
+} from "lucide-react";
+import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
+import { formatCop } from "@/lib/domain/types";
+import { LaunchControlMaster } from "@/components/admin/LaunchControlMaster";
+import { MasterFlowVisualizer } from "@/components/admin/MasterFlowVisualizer";
+
+export default function SuperAdminCommandCenter3Page() {
+  const [activeArea, setActiveArea] = useState<string>("overview");
+  const [searchCommand, setSearchCommand] = useState<string>("");
+  const [quickInviteModal, setQuickInviteModal] = useState<boolean>(false);
+  const [inviteeName, setInviteeName] = useState("");
+  const [inviteeRole, setInviteeRole] = useState("pilot");
+  const [inviteeContact, setInviteeContact] = useState("");
+  const [inviteSuccess, setInviteSuccess] = useState(false);
+
+  // Business Inbox: Tareas centralizadas por excepción
+  const [inboxTasks, setInboxTasks] = useState([
+    {
+      id: "task-01",
+      title: "Documentación vencida: SOAT Moto #04 Academia Cero a Cien",
+      category: "document_review",
+      priority: "high",
+      status: "open",
+      suggestedAction: "Notificar a mantenimiento para actualización de póliza",
+      time: "Hace 15 min",
+    },
+    {
+      id: "task-02",
+      title: "Nueva solicitud de afiliación: Chicamocha Sky Team",
+      category: "provider_approval",
+      priority: "medium",
+      status: "open",
+      suggestedAction: "Revisar licencias de pilotos tándem y aprobar publicación",
+      time: "Hace 40 min",
+    },
+    {
+      id: "task-03",
+      title: "Reserva #BK-SKY-882 sin piloto asignado (Vuelo mañana 10:00 a. m.)",
+      category: "unassigned_booking",
+      priority: "critical",
+      status: "open",
+      suggestedAction: "Asignar piloto de turno en voladero San Félix",
+      time: "Hace 1 hora",
+    },
+  ]);
+
+  // Lista demo de proveedores para el módulo de Proveedores & Personas
+  const [providersList, setProvidersList] = useState([
+    {
+      id: "prov-01",
+      name: "Skyfly Oficial",
+      type: "Tándem & Formación",
+      city: "Medellín / San Félix",
+      commissionRate: 15,
+      verified: true,
+      soatValid: true,
+      activePilots: 8,
+    },
+    {
+      id: "prov-02",
+      name: "Cero a Cien Academy",
+      type: "Academia de Moto",
+      city: "Medellín / Pistas",
+      commissionRate: 15,
+      verified: true,
+      soatValid: true,
+      activePilots: 5,
+    },
+    {
+      id: "prov-03",
+      name: "Chicamocha Sky Team",
+      type: "Vuelo de Montaña",
+      city: "Bucaramanga / Cañón",
+      commissionRate: 8,
+      verified: false,
+      soatValid: true,
+      activePilots: 3,
+    },
+  ]);
+
+  // Voladeros y Zonas de Operación
+  const [flightZones, setFlightZones] = useState([
+    {
+      id: "zone-01",
+      name: "Voladero San Félix",
+      municipality: "Bello / Medellín",
+      altitude: "2,550 msnm",
+      windSpeed: "12 km/h NE",
+      windStatus: "ideal",
+      humanAuthorized: true,
+      dailyFlights: 24,
+    },
+    {
+      id: "zone-02",
+      name: "Voladero Sopó",
+      municipality: "Cundinamarca",
+      altitude: "2,800 msnm",
+      windSpeed: "18 km/h E",
+      windStatus: "moderate",
+      humanAuthorized: true,
+      dailyFlights: 16,
+    },
+    {
+      id: "zone-03",
+      name: "Cañón del Chicamocha",
+      municipality: "Santander",
+      altitude: "1,450 msnm",
+      windSpeed: "26 km/h N (Térmica Fuerte)",
+      windStatus: "warning",
+      humanAuthorized: false,
+      dailyFlights: 0,
+    },
+  ]);
+
+  const handleResolveTask = (id: string) => {
+    setInboxTasks((prev) => prev.filter((t) => t.id !== id));
+    alert("Tarea resuelta con éxito en Business Inbox.");
+  };
+
+  const handleToggleZoneAuth = (id: string) => {
+    setFlightZones((prev) =>
+      prev.map((z) => (z.id === id ? { ...z, humanAuthorized: !z.humanAuthorized } : z))
+    );
+  };
+
+  const handleApproveProvider = (id: string) => {
+    setProvidersList((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, verified: true } : p))
+    );
+    alert("Proveedor aprobado y habilitado en el Marketplace.");
+  };
+
+  const handleSendInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setInviteSuccess(true);
+
+    try {
+      await fetch("/api/n8n/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventType: "organization.invitation.created",
+          entityId: `inv-${Date.now()}`,
+          data: {
+            inviteeName,
+            inviteeRole,
+            inviteeContact,
+            channel: "whatsapp",
+          },
+        }),
+      }).catch(() => {});
+    } finally {
+      setTimeout(() => {
+        setQuickInviteModal(false);
+        setInviteSuccess(false);
+        setInviteeName("");
+        setInviteeContact("");
+        alert(`Invitación generada con código seguro enviada a ${inviteeContact} vía WhatsApp.`);
+      }, 1000);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0a1116] text-[#F7F9FA] pb-24 font-sans">
+      <DemoDisclaimerStrip context="Super Admin Command Center 3.0 · Control Maestro de Lanzamiento (32/32), Flujo Ecosistema y Business Inbox." />
+
+      {/* HEADER SUPER ADMIN CON COMMAND BAR */}
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0f1b22]/95 backdrop-blur-xl px-6 py-4 shadow-xl">
+        <div className="mx-auto max-w-7xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#172B21] to-[#344B38] text-[#DCCA8C] font-extrabold text-xs shadow-md border border-[#DCCA8C]/30">
+              HQ
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-bold font-serif text-white">Super Admin 3.0</h1>
+                <span className="rounded-full bg-[#DCCA8C]/20 text-[#DCCA8C] border border-[#DCCA8C]/30 px-2.5 py-0.5 text-[10px] font-extrabold">
+                  COMMAND CENTER
+                </span>
+              </div>
+              <p className="text-xs text-gray-400">
+                Gobernanza Ride or Fly · Cero a Cien × Skyfly
+              </p>
+            </div>
+          </div>
+
+          {/* AI Command Bar de Búsqueda Rápida */}
+          <div className="flex-1 max-w-md relative">
+            <Search className="absolute left-3.5 top-3 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              value={searchCommand}
+              onChange={(e) => setSearchCommand(e.target.value)}
+              placeholder="Buscar acción: 'aprobar proveedor', 'ver checklist', 'voladeros'..."
+              className="w-full rounded-2xl bg-black/50 border border-white/10 pl-10 pr-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#F2C894] transition"
+            />
+          </div>
+
+          {/* Quick Actions */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setQuickInviteModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#F2C894] px-4 py-2 text-xs font-bold text-[#0a1116] shadow-lg hover:bg-white transition"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Invitar Colaborador</span>
+            </button>
+            <Link
+              href="/admin/revenue"
+              className="rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-bold text-white hover:bg-white/10 transition"
+            >
+              Revenue Center
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* 11 GRANDES ÁREAS OPERATIVAS (SUPER ADMIN NAVIGATION) */}
+      <div className="mx-auto max-w-7xl px-6 py-4 border-b border-white/10">
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar text-xs font-bold">
+          {[
+            { id: "overview", label: "Executive Dashboard", badge: "Live", highlight: true },
+            { id: "checklist", label: "Control Maestro (32/32)", badge: "Puerta" },
+            { id: "flujo_ecosistema", label: "Flujo Ecosistema (Diagrama)", isVisual: true },
+            { id: "inbox", label: "Business Inbox", badge: inboxTasks.length },
+            { id: "ciudades_voladeros", label: "Ciudades & Voladeros" },
+            { id: "proveedores", label: "Proveedores & Personas" },
+            { id: "tours_catalogo", label: "Tours & Catálogo" },
+            { id: "marketing_marcas", label: "Marcas & Banners" },
+            { id: "salud_seguridad", label: "Salud & Seguridad" },
+            { id: "finanzas", label: "Finanzas & Ledger" },
+            { id: "whatsapp", label: "WhatsApp Inbox" },
+            { id: "configuracion", label: "Feature Flags" },
+          ].map((area) => (
+            <button
+              key={area.id}
+              type="button"
+              onClick={() => setActiveArea(area.id)}
+              className={`px-4 py-2 rounded-2xl whitespace-nowrap transition flex items-center gap-2 ${
+                activeArea === area.id
+                  ? area.highlight
+                    ? "bg-[#DCCA8C] text-[#0a1116] shadow-lg font-extrabold scale-102"
+                    : "bg-white text-[#0a1116] shadow font-extrabold scale-102"
+                  : "bg-[#0f1b22] text-gray-300 border border-white/10 hover:border-white/20"
+              }`}
+            >
+              <span>{area.label}</span>
+              {area.badge && (
+                <span className={`px-2 py-0.5 rounded-full text-[10px] flex items-center justify-center font-bold ${
+                  area.highlight
+                    ? "bg-black text-[#DCCA8C]"
+                    : "bg-red-500 text-white"
+                }`}>
+                  {area.badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* CONTENIDO PRINCIPAL POR ÁREA */}
+      <div className="mx-auto max-w-7xl px-6 py-8">
+
+        {/* 0. EXECUTIVE DASHBOARD (EXACT MATCH TO IMAGE 6) */}
+        {activeArea === "overview" && (
+          <div className="space-y-6 text-xs animate-fadeIn max-w-3xl mx-auto">
+            {/* Header Box Verde Forest */}
+            <div className="rounded-3xl border border-white/15 bg-gradient-to-br from-[#172B21] via-[#15271e] to-[#172B21] p-6 md:p-8 space-y-2 shadow-2xl">
+              <span className="text-[10px] font-mono text-[#D1B77A] uppercase font-bold tracking-wider block">
+                PLATFORM REVENUE · THIS MONTH
+              </span>
+              <div className="text-4xl md:text-5xl font-extrabold font-mono text-white tracking-tight">
+                $38.420.000
+              </div>
+              <span className="text-xs text-gray-400 block pt-1">
+                Demo revenue · Not GMV or profit
+              </span>
+            </div>
+
+            {/* 4 Métricas Clave (Image 6) */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0f1b22] p-5 space-y-1 shadow-md">
+                <span className="text-gray-400 text-[11px] block">Recurring revenue</span>
+                <span className="text-2xl font-extrabold font-mono text-white">$14.8M</span>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#0f1b22] p-5 space-y-1 shadow-md">
+                <span className="text-gray-400 text-[11px] block">Commissions</span>
+                <span className="text-2xl font-extrabold font-mono text-[#D1B77A]">$18.2M</span>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#0f1b22] p-5 space-y-1 shadow-md">
+                <span className="text-gray-400 text-[11px] block">Active partners</span>
+                <span className="text-2xl font-extrabold font-mono text-white">186</span>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#0f1b22] p-5 space-y-1 shadow-md">
+                <span className="text-gray-400 text-[11px] block">Club members</span>
+                <span className="text-2xl font-extrabold font-mono text-[#88C7A4]">420</span>
+              </div>
+            </div>
+
+            {/* Gráfico de Barras: Revenue Performance (Image 6) */}
+            <div className="rounded-3xl border border-white/10 bg-[#0f1b22] p-6 space-y-6 shadow-xl">
+              <div className="flex justify-between items-center">
+                <h3 className="text-base font-bold font-serif text-white">Revenue performance</h3>
+                <span className="text-[11px] font-mono text-gray-400">$45M target</span>
+              </div>
+
+              <div className="h-56 flex items-end justify-between gap-3 pt-6 pb-2 px-2 border-b border-white/10">
+                {[
+                  { month: "Jul", valCop: 14000000, heightPct: 35 },
+                  { month: "Aug", valCop: 17500000, heightPct: 42 },
+                  { month: "Sep", valCop: 21800000, heightPct: 53 },
+                  { month: "Oct", valCop: 29400000, heightPct: 72 },
+                  { month: "Nov", valCop: 38420000, heightPct: 92, current: true },
+                ].map((bar, idx) => (
+                  <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
+                    <span className="text-[10px] font-mono text-gray-400 opacity-0 group-hover:opacity-100 transition">
+                      ${(bar.valCop / 1000000).toFixed(1)}M
+                    </span>
+                    <div
+                      className={`w-full rounded-t-xl transition-all duration-500 ${
+                        bar.current
+                          ? "bg-[#2563EB] shadow-lg shadow-blue-500/20"
+                          : "bg-[#1E3A8A] hover:bg-[#2563EB]/80"
+                      }`}
+                      style={{ height: `${bar.heightPct}%` }}
+                    />
+                    <span className={`text-[11px] font-mono font-bold ${bar.current ? "text-white" : "text-gray-400"}`}>
+                      {bar.month}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Needs your attention (Image 6) */}
+              <div className="pt-2">
+                <span className="font-bold text-gray-300 block mb-2">Needs your attention</span>
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs text-gray-300 space-y-0.5">
+                    <span className="text-white font-semibold">
+                      3 provider approvals · 2 payment exceptions · 4 expiring documents
+                    </span>
+                    <p className="text-[11px] text-gray-400">
+                      Accede directamente a la bandeja de excepciones para resolver cuellos de botella sin dispersión.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveArea("inbox")}
+                    className="px-4 py-2 rounded-full bg-[#D1B77A] text-[#19201E] font-bold text-xs hover:bg-white transition shrink-0"
+                  >
+                    Abrir Inbox →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 1. CONTROL MAESTRO DE LANZAMIENTO (32 PUNTOS) */}
+        {activeArea === "checklist" && (
+          <LaunchControlMaster />
+        )}
+
+        {/* 2. FLUJO ECOSISTEMA (DIAGRAMA INTERACTIVO DE 8 NIVELES) */}
+        {activeArea === "flujo_ecosistema" && (
+          <MasterFlowVisualizer />
+        )}
+
+        {/* 3. BUSINESS INBOX (ADMINISTRACIÓN POR EXCEPCIONES) */}
+        {activeArea === "inbox" && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-xl font-bold font-serif">Bandeja Unificada de Excepciones</h2>
+                <p className="text-xs text-gray-400">Atención prioritaria de cuellos de botella sin dispersión.</p>
+              </div>
+              <span className="text-xs font-mono text-gray-400">{inboxTasks.length} pendientes</span>
+            </div>
+
+            <div className="space-y-3">
+              {inboxTasks.map((task) => (
+                <div
+                  key={task.id}
+                  className="rounded-3xl border border-white/10 bg-[#0f1b22] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs shadow-lg"
+                >
+                  <div className="space-y-1.5 max-w-2xl">
+                    <div className="flex items-center gap-2">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        task.priority === "critical"
+                          ? "bg-red-500/20 text-red-400 border border-red-500/30"
+                          : task.priority === "high"
+                          ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                          : "bg-blue-500/20 text-blue-400 border border-blue-500/30"
+                      }`}>
+                        {task.priority}
+                      </span>
+                      <span className="text-gray-400 text-[11px]">{task.time}</span>
+                    </div>
+                    <h3 className="font-bold text-sm text-white">{task.title}</h3>
+                    <p className="text-gray-300 text-[11px]">Acción sugerida: {task.suggestedAction}</p>
+                  </div>
+
+                  <div className="flex gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleResolveTask(task.id)}
+                      className="px-4 py-2 rounded-full bg-[#172B21] border border-white/15 text-white font-bold hover:bg-emerald-800 transition"
+                    >
+                      Resolver
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => alert(`Escalando tarea ${task.id} a responsable operativo.`)}
+                      className="px-4 py-2 rounded-full bg-white/10 text-gray-300 font-bold hover:bg-white/20 transition"
+                    >
+                      Escalar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 4. CIUDADES & VOLADEROS */}
+        {activeArea === "ciudades_voladeros" && (
+          <div className="space-y-6 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold font-serif">Gestor Geográfico de Ciudades & Voladeros</h2>
+                <p className="text-gray-400">Supervisión meteorológica y autorización humana de despegues (AGENTS.md).</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => alert("Asistente para agregar nuevo voladero o pista iniciado.")}
+                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold self-start sm:self-auto"
+              >
+                + Registrar Voladero / Pista
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {flightZones.map((zone) => (
+                <div
+                  key={zone.id}
+                  className="rounded-3xl border border-white/10 bg-[#0f1b22] p-5 space-y-4 shadow-lg"
+                >
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <span className="text-[10px] font-mono text-[#DCCA8C] uppercase font-bold">{zone.municipality}</span>
+                      <h3 className="text-base font-bold text-white mt-0.5">{zone.name}</h3>
+                      <p className="text-gray-400 text-[11px]">Altitud: {zone.altitude}</p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${
+                      zone.windStatus === "ideal"
+                        ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                        : zone.windStatus === "moderate"
+                        ? "bg-blue-500/20 text-blue-400 border border-blue-500/30"
+                        : "bg-red-500/20 text-red-400 border border-red-500/30"
+                    }`}>
+                      {zone.windStatus}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-black/40 border border-white/5 space-y-1">
+                    <div className="flex items-center gap-1.5 text-gray-300">
+                      <Wind className="w-3.5 h-3.5 text-[#60BEDA]" />
+                      <span className="font-mono text-[11px]">Viento: {zone.windSpeed}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-[10px] text-gray-400 pt-1">
+                      <span>Vuelos hoy: {zone.dailyFlights}</span>
+                      <span>Decisión: Piloto en pista</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-white/10 pt-3">
+                    <span className="text-[11px] text-gray-300 font-bold">
+                      {zone.humanAuthorized ? "Vuelos Habilitados" : "Operación Suspendida"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleZoneAuth(zone.id)}
+                      className={`px-3 py-1.5 rounded-full text-[10px] font-bold transition ${
+                        zone.humanAuthorized
+                          ? "bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30"
+                          : "bg-red-500/20 text-red-400 hover:bg-red-500/30"
+                      }`}
+                    >
+                      {zone.humanAuthorized ? "Suspender" : "Habilitar"}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 5. PROVEEDORES & PERSONAS */}
+        {activeArea === "proveedores" && (
+          <div className="space-y-6 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold font-serif">Red de Proveedores & Prestadores Certificados</h2>
+                <p className="text-gray-400">Verificación de credenciales, SOAT, pólizas y comisiones.</p>
+              </div>
+              <Link
+                href="/become-a-provider"
+                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold self-start sm:self-auto"
+              >
+                + Nuevo Onboarding
+              </Link>
+            </div>
+
+            <div className="space-y-3">
+              {providersList.map((prov) => (
+                <div
+                  key={prov.id}
+                  className="rounded-3xl border border-white/10 bg-[#0f1b22] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-bold text-sm text-white">{prov.name}</h3>
+                      {prov.verified ? (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold border border-emerald-500/30">
+                          VERIFICADO
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-[10px] font-bold border border-amber-500/30">
+                          PENDIENTE APROBACIÓN
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-gray-400 text-[11px]">
+                      {prov.type} · {prov.city} · {prov.activePilots} instructores/pilotos asignados
+                    </p>
+                    <p className="text-emerald-400 font-mono text-[10px]">
+                      Comisión: {prov.commissionRate}% {prov.commissionRate === 15 ? "(Orgánico Marketplace)" : "(Referido Directo)"}
+                    </p>
+                  </div>
+
+                  <div className="flex gap-2 shrink-0">
+                    {!prov.verified && (
+                      <button
+                        type="button"
+                        onClick={() => handleApproveProvider(prov.id)}
+                        className="px-4 py-2 rounded-full bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition"
+                      >
+                        Aprobar y Activar
+                      </button>
+                    )}
+                    <Link
+                      href="/provider/dashboard"
+                      className="px-4 py-2 rounded-full bg-white/10 text-gray-300 font-bold hover:bg-white/20 transition"
+                    >
+                      Ver Provider OS
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 6. TOURS & CATÁLOGO */}
+        {activeArea === "tours_catalogo" && (
+          <div className="space-y-6 text-xs">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-xl font-bold font-serif">Gestor de Tours & Itinerarios Multi-Día</h2>
+                <p className="text-gray-400">Creación de rutas por etapas con mapas y recursos integrados.</p>
+              </div>
+              <Link
+                href="/tours"
+                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold"
+              >
+                Ver Catálogo de Tours
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-3">
+                <span className="text-[10px] font-bold text-[#F2C894] uppercase">Tour de 2 Días</span>
+                <h3 className="font-bold text-base text-white">Travesía Suroeste: Medellín → Jericó → Támesis</h3>
+                <p className="text-gray-400 text-[11px]">
+                  Etapa 1: Pista y curvas de asfalto · Etapa 2: Vuelo en parapente sobre el Cañón del Cauca.
+                </p>
+                <div className="flex justify-between items-center border-t border-white/10 pt-2 font-mono">
+                  <span className="font-bold text-white text-sm">{formatCop(1250000)} / pax</span>
+                  <span className="text-emerald-400 font-bold text-[10px]">PUBLICADO</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 7. MARCAS & BANNERS */}
+        {activeArea === "marketing_marcas" && (
+          <div className="space-y-6 text-xs">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-xl font-bold font-serif">Marcas, Patrocinios & Banners Dinámicos</h2>
+                <p className="text-gray-400">Gestión de campañas publicitarias para los universos RIDE y FLY.</p>
+              </div>
+              <Link
+                href="/admin/super/promociones"
+                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold"
+              >
+                Abrir Gestor de Promociones
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-2">
+                <span className="text-[10px] text-gray-400 font-mono">UNIVERSO RIDE</span>
+                <h3 className="font-bold text-sm text-white">Royal Enfield Colombia</h3>
+                <p className="text-gray-400 text-[11px]">Campaña: Himalayan 450 Test Ride Days</p>
+                <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-bold">
+                  ACTIVA (8,420 impresiones)
+                </span>
+              </div>
+              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-2">
+                <span className="text-[10px] text-gray-400 font-mono">UNIVERSO FLY</span>
+                <h3 className="font-bold text-sm text-white">Ozone Paragliders</h3>
+                <p className="text-gray-400 text-[11px]">Campaña: Nuevas velas biplaza FAI</p>
+                <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-bold">
+                  ACTIVA (5,130 impresiones)
+                </span>
+              </div>
+              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-2">
+                <span className="text-[10px] text-gray-400 font-mono">ECOSISTEMA</span>
+                <h3 className="font-bold text-sm text-white">Insta360 Colombia</h3>
+                <p className="text-gray-400 text-[11px]">Sponsor Oficial de Cápsulas de Vuelo</p>
+                <span className="inline-block px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 text-[9px] font-bold">
+                  PATROCINIO ANUAL
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 8. SALUD & SEGURIDAD */}
+        {activeArea === "salud_seguridad" && (
+          <div className="space-y-6 text-xs">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-xl font-bold font-serif">Health & Safety Passport Center</h2>
+                <p className="text-gray-400">Gestión de fichas médicas individuales con estricta segregación y RLS.</p>
+              </div>
+              <Link
+                href="/health-pass"
+                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold"
+              >
+                Ver Formulario Health Pass
+              </Link>
+            </div>
+
+            <div className="p-6 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-4">
+              <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+                <CheckCircle2 className="w-5 h-5" />
+                <span>Seguridad de Datos Sensibles (Ley 1581 Colombia)</span>
+              </div>
+              <p className="text-gray-300 leading-relaxed">
+                Los datos médicos de participantes no se sincronizan con herramientas comerciales (GHL, Analytics, WhatsApp).
+                El acceso está restringido exclusivamente al piloto o instructor asignado el día de la experiencia.
+              </p>
+              <div className="flex gap-4 pt-2 font-mono text-[11px] text-gray-400">
+                <span>Total Fichas Seguras: 1,420</span>
+                <span>Incidentes: 0</span>
+                <span>Fugas de datos: 0 (Auditado)</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 9. FINANZAS & LEDGER */}
+        {activeArea === "finanzas" && (
+          <div className="space-y-6 text-xs">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-xl font-bold font-serif">Finanzas, Split Payments & Ledger Inmutable</h2>
+                <p className="text-gray-400">Transacciones Wompi, comisiones de plataforma y lotes de liquidación.</p>
+              </div>
+              <Link
+                href="/admin/revenue"
+                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold"
+              >
+                Ver Revenue Intelligence Completo
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-1">
+                <span className="text-[10px] text-gray-400 uppercase font-bold">GMV Total Procesado</span>
+                <p className="text-2xl font-bold font-mono text-white">{formatCop(125400000)}</p>
+                <p className="text-[10px] text-emerald-400">+18% este mes</p>
+              </div>
+              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-1">
+                <span className="text-[10px] text-gray-400 uppercase font-bold">Comisiones Plataforma (15%/8%)</span>
+                <p className="text-2xl font-bold font-mono text-[#DCCA8C]">{formatCop(18810000)}</p>
+                <p className="text-[10px] text-gray-400">Retención neta</p>
+              </div>
+              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-1">
+                <span className="text-[10px] text-gray-400 uppercase font-bold">Lotes Liquidados a Proveedores</span>
+                <p className="text-2xl font-bold font-mono text-emerald-400">{formatCop(106590000)}</p>
+                <p className="text-[10px] text-gray-400">0 dispersiones pendientes</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 10. WHATSAPP INBOX */}
+        {activeArea === "whatsapp" && (
+          <div className="space-y-6 text-xs">
+            <div>
+              <h2 className="text-xl font-bold font-serif">Bandeja Unificada de WhatsApp Business</h2>
+              <p className="text-gray-400">Conversaciones comerciales y operativas mediante Meta Cloud API.</p>
+            </div>
+
+            <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-3">
+              <div className="p-3.5 rounded-2xl bg-black/40 border border-white/5 flex justify-between items-center">
+                <div>
+                  <p className="font-bold text-white">+57 312 456 7890 (Alejandro V.)</p>
+                  <p className="text-gray-400 text-[11px]">&ldquo;Hola, quiero saber si hay cupos para volar este sábado en San Félix.&rdquo;</p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 font-bold text-[10px]">
+                  Bot Respondiendo
+                </span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-black/40 border border-white/5 flex justify-between items-center">
+                <div>
+                  <p className="font-bold text-white">+57 300 987 6543 (Camila R.)</p>
+                  <p className="text-gray-400 text-[11px]">&ldquo;¿Tienen el curso de curvas de asfalto en el Autódromo?&rdquo;</p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
+                  Asesor Asignado
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 11. FEATURE FLAGS */}
+        {activeArea === "configuracion" && (
+          <div className="space-y-6 text-xs">
+            <div>
+              <h2 className="text-xl font-bold font-serif">Feature Flags & Seguridad del Sistema</h2>
+              <p className="text-gray-400">Interruptores de módulos en tiempo de ejecución sin redespliegue.</p>
+            </div>
+
+            <div className="p-6 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-4">
+              {[
+                { name: "Motor Multi-Vendor Ride or Fly", enabled: true, desc: "Habilita registros de terceros" },
+                { name: "Split Payments Wompi Automático", enabled: true, desc: "Dispersión porcentual inmediata" },
+                { name: "Restricted Health Records (Ley 1581)", enabled: true, desc: "Segregación médica activa" },
+                { name: "Cápsulas Digitales Multimedia", enabled: true, desc: "Generación de recuerdos post-vuelo" },
+              ].map((flag) => (
+                <div key={flag.name} className="flex justify-between items-center border-b border-white/5 pb-3">
+                  <div>
+                    <h4 className="font-bold text-white">{flag.name}</h4>
+                    <p className="text-gray-400 text-[11px]">{flag.desc}</p>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 font-bold font-mono text-[10px]">
+                    HABILITADO
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+      </div>
+
+      {/* MODAL UNIVERSAL INVITATION WIZARD */}
+      {quickInviteModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-[#0f1b22] border border-white/20 rounded-3xl p-6 text-xs space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+              <h3 className="text-base font-bold font-serif">Invitación Rápida de Colaborador</h3>
+              <button
+                type="button"
+                onClick={() => setQuickInviteModal(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            {!inviteSuccess ? (
+              <form onSubmit={handleSendInvite} className="space-y-4">
+                <div>
+                  <span className="block mb-1 text-gray-400">Nombre del Colaborador:</span>
+                  <input
+                    type="text"
+                    required
+                    value={inviteeName}
+                    onChange={(e) => setInviteeName(e.target.value)}
+                    placeholder="Ej: Daniel Osorio"
+                    className="w-full rounded-xl bg-black/40 border border-white/10 p-2.5 text-white placeholder-gray-500"
+                  />
+                </div>
+
+                <div>
+                  <span className="block mb-1 text-gray-400">Rol a Desempeñar:</span>
+                  <select
+                    value={inviteeRole}
+                    onChange={(e) => setInviteeRole(e.target.value)}
+                    className="w-full rounded-xl bg-black/40 border border-white/10 p-2.5 text-white"
+                  >
+                    <option value="pilot">Piloto Tándem (Skyfly)</option>
+                    <option value="instructor">Instructor de Moto (Cero a Cien)</option>
+                    <option value="guide">Guía de Rutas y Tours</option>
+                    <option value="brand">Representante de Marca / Tienda</option>
+                  </select>
+                </div>
+
+                <div>
+                  <span className="block mb-1 text-gray-400">WhatsApp / Teléfono Móvil:</span>
+                  <input
+                    type="tel"
+                    required
+                    value={inviteeContact}
+                    onChange={(e) => setInviteeContact(e.target.value)}
+                    placeholder="+57 300 000 0000"
+                    className="w-full rounded-xl bg-black/40 border border-white/10 p-2.5 text-white placeholder-gray-500"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full py-3 rounded-full bg-[#F2C894] text-[#0a1116] font-bold shadow-lg hover:bg-white transition"
+                >
+                  Generar y Enviar Enlace Seguro
+                </button>
+              </form>
+            ) : (
+              <div className="text-center py-6 space-y-2">
+                <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
+                <p className="font-bold text-white text-sm">¡Invitación Emitida!</p>
+                <p className="text-gray-400 text-xs">Se ha generado un token seguro y enviado por WhatsApp.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

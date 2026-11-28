@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+:root {
+  --font-sans: "Avenir Next", "Avenir", "Alegreya Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Avenir Next", "Avenir", "Segoe UI", system-ui, sans-serif;
+  --bg-obsidian: #0a1116;
+  --bg-surface: #0f1b22;
+  --brand-teal: #178faf;
+  --brand-gold: #f2c894;
+  --brand-mist: #bdccd4;
+  --brand-cyan: #60beda;
+  --brand-emerald: #00988c;
+  --brand-crimson: #c81d56;
+  --brand-purple: #80268c;
+  --surface-cream: #f7f9fa;
+
+  /* Adventure Passport 3.0 & Ride or Fly — Adventure Editorial Luxury Palette */
+  --warm-ivory: #F5F2E9;
+  --forest-green: #172B21;
+  --deep-olive: #344B38;
+  --soft-sage: #88C7A4;
+  --mountain-sage: #B8C7A4;
+  --sky-blue: #BCDCE8;
+  --mountain-green: #708B7A;
+  --carbon-black: #19201E;
+  --champagne-gold: #D1B77A;
+  --cloud-white: #FCFBF7;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-obsidian);
+    color: var(--surface-cream);
+  }
+
+  body {
+    font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display), var(--font-sans), sans-serif;
+    letter-spacing: -0.025em;
+  }
+}
+
+/* Efectos Cinematográficos Wow & Texturas */
+.bg-topo-dark {
+  background-color: #0a1116;
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(23, 143, 175, 0.16), transparent 45%),
+    radial-gradient(circle at 82% 76%, rgba(128, 38, 140, 0.14), transparent 45%),
+    repeating-radial-gradient(
+      circle at 65% 40%,
+      transparent 0,
+      transparent 28px,
+      rgba(189, 204, 212, 0.04) 29px,
+      transparent 30px
+    );
+}
+
+.bg-editorial-glow {
+  background: radial-gradient(circle at 50% 0%, rgba(220, 202, 140, 0.18), transparent 70%);
+}
+
+.glass-card-editorial {
+  background: rgba(252, 251, 247, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(221, 231, 216, 0.8);
+}
+
+.glass-card-dark {
+  background: rgba(23, 43, 33, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(220, 202, 140, 0.2);
+}
+
+.gold-gradient-text {
+  background: linear-gradient(135deg, #DCCA8C 0%, #F5F3EC 50%, #DCCA8C 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 15px rgba(220, 202, 140, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(220, 202, 140, 0.55);
+  }
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

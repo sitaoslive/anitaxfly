@@ -1,0 +1,7 @@
+.next
+node_modules
+tsconfig.tsbuildinfo
+_tmp_*
+.env*
+!.env.example
+deploy-vercel.cmd
