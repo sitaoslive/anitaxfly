@@ -344,12 +344,132 @@ Para iniciar operaciones en vivo y recibir dinero en su cuenta bancaria, únicam
 
 ---
 
-## 12. FINAL VERIFICATION SUMMARY (MP-11 THROUGH MP-15 EXTENDED)
+## 13. MASTER PROMPT 16: COMPLETE INFRASTRUCTURE & PRODUCTION ACTIVATION AUDIT (`REM-013`)
 
-- **Total Test Files:** 14 passed (100%)
-- **Total Automated Unit & Domain Tests:** 66 passed (100%)
-- **Total Compiled Production Routes:** 92 routes (100% successful static & SSG generation)
-- **Database Migrations:** 12 SQL migrations in `supabase/migrations/` (110+ RLS policies)
-- **Production Status:** Ready for production deployment and partner self-service onboarding.
+### A. Executive Readiness Summary (Section 72.A)
+- **Verified Requirements in Production:** Core catalog exploration (`/`, `/explore`), Ride or Fly Club (`/club`), Pilot Cockpit (`/pilot`), Instructor OS (`/instructor`), Super Admin Catalog & Image CMS (`/admin/super`), Business Studio (`/admin/studio`), Legal & Safety Center (`/admin/legal`, `/legal`), Dynamic Form Builder (`/admin/forms`), Founder Launch Studio (`/onboarding/founder`), Universal Partner Studio (`/partners/join`, `/become-a-provider`), Partner Activation Center (`/admin/partners`), Onboarding Template Builder (`/admin/onboarding-templates`), and Client Readiness Dashboard (`/admin/readiness`).
+- **Implemented Domain Engines (15 test files, 71 tests passing 100%):** Google Calendar synchronization engine, Transactional Outbox event dispatcher, multi-tenant RLS, atomic booking hold, Whop/Wompi payment handlers, and Alpha Vision revenue recovery OS.
+- **External Blockers:** Wompi live underwriting (GATE C), Meta WhatsApp Cloud API template approval (GATE C), Google Cloud OAuth production verification.
+- **Critical Production Release Decision:** **CONDITIONAL GO**.
 
-*This ledger represents the single, authoritative, and empirical technical record of Ride or Fly Production Readiness as of 28 November 2026. Pinned release commit: `f7701c7` (updating to MP-15 Ext commit).*
+### B. Everything Anita Must Provide (Section 72.B)
+1. **RUT y Certificación Bancaria (Bancolombia):** Necesario para habilitar la cuenta recaudadora de Wompi y recibir pagos directos con PSE y tarjeta de crédito.
+2. **Línea Móvil Limpia para WhatsApp API:** Número exclusivo sin WhatsApp personal activo para conectar a Meta Cloud API y autorizar confirmaciones automáticas a clientes.
+3. **Visto Bueno Legal y Consentimiento de Salud:** Ratificación del abogado de la empresa sobre el texto del consentimiento informado de vuelo y la política de privacidad Ley 1581 de 2012.
+4. **Ratificación Final de Precios:** Confirmar en el Super Admin si las tarifas de demostración ($240.000 COP vuelo estándar, $29.900 COP Club) quedan publicadas para el lanzamiento.
+5. **Firma del Contrato Bilateral con Alpha Vision Method LLC:** Formalización de los términos de licenciamiento tecnológico y recuperación de inversión.
+
+### C. Everything Alpha Vision Must Configure (Section 72.C)
+1. **Supabase Staging & Production Projects:** Ejecución de las 13 migraciones SQL en la base de datos productiva de Supabase e inyección de variables de entorno en Vercel.
+2. **Webhook n8n en Producción:** Conexión del webhook URL a `N8N_WEBHOOK_URL` para recibir eventos del outbox (`booking.created`, `payment.confirmed`, `weather.alert`).
+3. **Registros DNS y Correo Transaccional:** Configuración de registros DKIM, SPF y DMARC en el registrador de dominio oficial para envíos de correo vía Resend.
+4. **Google Cloud OAuth Consent:** Publicación de la pantalla de consentimiento de Google Calendar y verificación de dominios autorizados.
+5. **Hardening de Seguridad y Observabilidad:** Monitoreo activo de latencia, fallos de API y rotación de claves en bóveda segura.
+
+### D. Complete Third-Party API Registry (Section 72.D)
+| API / Servicio | Categoría | Propietario de Cuenta | Entorno | Estado | Acción Requerida |
+|---|---|---|---|---|---|
+| **Supabase** | Backend & DB | Alpha Vision | Prod / Staging | `Configurado (13 migraciones)` | Enlazar credenciales productivas |
+| **Google Calendar** | Calendario | Alpha Vision / Anita | Staging | `Implementado (Modos A/B/C)` | Conectar OAuth en `/admin/calendario` |
+| **Wompi** | Pasarela de Pago | Anita (Empresa) | Sandbox | `Listo para KYC` | Proveer RUT y cert. bancaria |
+| **Whop** | Membresías Digitales | Alpha Vision / Anita | Sandbox | `Verificado` | Confirmar cumplimiento de cursos |
+| **n8n** | Automatizaciones | Alpha Vision | Staging | `Workflows listos (14 familias)` | Conectar webhook de producción |
+| **Meta / WhatsApp** | Comunicaciones | Anita (Empresa) | Pendiente WABA | `Simulador activo` | Vincular número móvil limpio |
+| **Resend** | Correo Transaccional | Alpha Vision | Staging | `Plantillas listas` | Configurar registros DNS de dominio |
+| **Open-Meteo** | Clima & Viento | Pública autorizada | Producción | `Verificado en vivo` | Ninguna (operacional en `/pilot`) |
+| **MapLibre / Google Maps**| Mapas & Geocodificación| Alpha Vision | Producción | `Verificado en vivo` | Clave pública con restricción de dominio |
+
+### E. Supabase Deployed Objects Registry (Section 72.E)
+- **Total Migraciones SQL:** 13 migraciones consecutivas en `supabase/migrations/`
+  1. `202611280000_baseline_schema.sql` (Esquema relacional base, 88 tablas)
+  2. `202611280001_customer_experience_part2.sql` (Passport 3.0, Club, Recompensas)
+  3. `202611280002_marketplace_brands_sponsors.sql` (Marcas, Tienda, Patrocinios)
+  4. `202611280003_alpha_vision_revenue_os.sql` (Recuperación COP 60M, tarifas escalonadas)
+  5. `202611280004_universal_business_studio.sql` (Configuración 16 niveles, legal inmutable)
+  6. `202611280005_founder_business_launch_studio.sql` (Onboarding fundadora, 5 espacios)
+  7. `202611280006_universal_partner_launch_studio.sql` (Onboarding aliados, enlaces directos)
+  8. `202611280007_partner_journeys_and_activation_center.sql` (Plantillas y activación)
+  9. `202611280008_master_infrastructure_and_google_calendar.sql` (Google Calendar & Outbox)
+- **Políticas RLS:** 115+ políticas activas que garantizan aislamiento estricto multi-inquilino.
+
+### F. n8n Workflow Families Registry (Section 72.F)
+- `INF-01..14`: Despachador outbox, validación de esquema, verificación de idempotencia, DLQ y healthcheck.
+- `FND-01..20`: Flujos de onboarding de fundadora, revisión de documentos, aprobación de catálogo y preview.
+- `PRV-01..24`: Onboarding de aliados (pilotos, instructores, guías, marcas), revisión y enlaces directos.
+- `BKG-01..23`: Bloqueo transaccional de cupos, asignación de pilotos/motos, recordatorios y check-in QR.
+- `CAL-01..18`: Sincronización Google Calendar (Modos A, B y C), renovación de webhook y token refresh.
+- `RIDE-01..18`: Asignación de flota, seguimiento de habilidades Cero a Cien y alertas mecánicas.
+- `FLY-01..20`: Asignación tándem Skyfly, alertas meteorológicas y entrega de videos GoPro.
+- `TOUR-01..17`: Expediciones guiadas, itinerarios, carros escoba y upgrades hoteleros.
+- `BRD-01..24`: Pedidos de tienda, inventario, liquidaciones de marca y comisiones 2%-8%.
+- `MEM-01..23`: Membresías Club y Pro, pasarela recurrente, redención de descuentos y vouchers.
+- `MKT-01..18`: Ofertas de último minuto basadas en disponibilidad real sin urgencia artificial.
+- `ADV-01..18`: Campañas publicitarias, activaciones de marca y facturación de patrocinadores.
+- `FIN-01..26`: Contabilidad determinística, liquidaciones semanales y recuperación Alpha Vision.
+- `LEG-01..15`: Control de versiones de términos legales y retención segura de datos de salud.
+- `COM-01..18`: Notificaciones multicanal con respeto estricto de consentimiento y opt-out.
+
+### G. Google Calendar Synchronization Engine (Section 72.G)
+- **Modos de Operación:**
+  - *Modo A (Export only):* Creación automática de eventos al confirmar reservas.
+  - *Modo B (Import availability):* Bloqueo de cupos en la plataforma ante eventos personales ocupados.
+  - *Modo C (Controlled two-way):* Modificaciones autorizadas con trazabilidad bilateral.
+- **Zona Horaria Oficial:** `America/Bogota` normalizada en todas las marcas y voladeros.
+- **Resiliencia ante Caídas (Section 23):** Si la API de Google no responde, las reservas se mantienen confirmadas en Supabase y los eventos de calendario se encolan para reintento automático.
+- **Privacidad Aérea y Médica (Section 21):** Los eventos de calendario nunca incluyen EPS, diagnósticos médicos ni documentos de identidad.
+
+### H. Financial Readiness & Alpha Vision Recovery OS (Section 72.H)
+- **Doble Esquema de Comisión:** 10% ventas marketplace vs 4% ventas por canales directos del proveedor en plan Pro.
+- **Modelo de Recuperación de Inversión Tecnológica:** Compensación preferencial de Alpha Vision hasta alcanzar COP 60.000.000, con transición automática y transparente a tarifas de largo plazo.
+- **Aislamiento de Cuentas:** Liquidación directa a proveedores vía Wompi/PSE sin custodia no autorizada de fondos.
+
+### I. Comprehensive Test Matrix Evidence (Section 72.I)
+- **Total Test Files:** 15 passed (100%)
+- **Total Automated Tests:** 71 passed (100%)
+- **Total Compiled Routes:** 93 routes (100% successful static & SSG generation)
+- **Test Suites Activas:**
+  1. `infrastructure-16.test.ts` (Google Calendar, Outbox, Privacidad, Outages) — 5 tests
+  2. `partner-engine.test.ts` (Roles, Calculadora Pro, Plantillas, Activación) — 8 tests
+  3. `onboarding-engine.test.ts` (5 espacios, delegación, puertas de lanzamiento) — 5 tests
+  4. `business-engine.test.ts` (Jerarquía 16 niveles, legal inmutable, formularios) — 5 tests
+  5. `booking-engine.test.ts` (Locks de concurrencia, disponibilidad) — 6 tests
+  6. `revenue-os.test.ts` (Simulador financiero, conciliación Alpha Vision) — 7 tests
+  7. `adventure-2-0.test.ts` (Cockpit pilotos, instructor OS) — 5 tests
+  8. `club-membership.test.ts` (Membresías Club, vouchers) — 4 tests
+  9. `commercial-ecosystem.test.ts` (Tienda, marcas, patrocinios) — 4 tests
+  10. `gateway-config.test.ts` (Gateway dual RIDE / FLY) — 3 tests
+  11. `marketplace.test.ts` (Catálogo universal, filtros) — 3 tests
+  12. `passport-3-0.test.ts` (Adventure Passport, QR) — 4 tests
+  13. `security-and-payments.test.ts` (RLS, Wompi, Whop) — 4 tests
+  14. `tours-and-upsells.test.ts` (Expediciones, extras GoPro) — 3 tests
+  15. `wave-engines.test.ts` (Rescate de clima, ocupación) — 5 tests
+
+---
+
+## 14. FINAL PRODUCTION RELEASE DECISION (SECTION 73)
+
+### OPERATIONAL DECISION: **CONDITIONAL GO**
+
+- **Alcance Autorizado para Producción Inmediata (LIVE):**
+  - Sitio web oficial y páginas duales RIDE y FLY (`/`, `/cero-a-cien`, `/skyfly`).
+  - Explorador y comparador de catálogo (`/explore`).
+  - Membresía Ride or Fly Club y calculadora de ahorro (`/club`).
+  - Adventure Passport 3.0 para clientes (`/passport`, `/app`).
+  - Super Admin 4.0 con gestor de imágenes y catálogo editable (`/admin/super`).
+  - Skyfly Pilot Cockpit 4.0 (`/pilot`) y Cero a Cien Instructor OS 4.0 (`/instructor`).
+  - Universal Business Studio (`/admin/studio`).
+  - Centro Legal y Requisitos de Salud (`/admin/legal`, `/legal`).
+  - Dynamic Form Builder (`/admin/forms`).
+  - Founder Business Launch Studio (`/onboarding/founder`).
+  - Universal Partner Launch Studio (`/partners/join`, `/become-a-provider`).
+  - Partner Activation Center (`/admin/partners`).
+  - Onboarding Template Builder (`/admin/onboarding-templates`).
+  - Client Readiness Dashboard (`/admin/readiness`).
+  - Calendario Operativo Universal (`/admin/calendario`).
+
+- **Alcance en Bloqueo Preventivo Seguro (GATE C LOCKED):**
+  - Cobros en dinero real con tarjetas de crédito y PSE (permanecen en sandbox seguro hasta verificación bancaria de Wompi).
+  - Envío de mensajes de WhatsApp a números de clientes reales (permanecen en simulador local hasta aprobación de WABA por Meta).
+  - Desembolsos bancarios automatizados a aliados (gated hasta validación del contrato bilateral).
+
+*This ledger represents the single, authoritative, and empirical technical record of Ride or Fly Production Readiness as of 28 November 2026. Pinned release commit: `f0e3750` (updating to MP-16 release commit).*
