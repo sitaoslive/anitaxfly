@@ -18,6 +18,7 @@ import {
   Eye,
   Flame,
   Check,
+  Crown,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { EXPERIENCES_CATALOG } from "@/lib/data/demo-catalog";
