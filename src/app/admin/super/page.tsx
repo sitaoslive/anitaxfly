@@ -34,6 +34,7 @@ import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar
 import { formatCop } from "@/lib/domain/types";
 import { LaunchControlMaster } from "@/components/admin/LaunchControlMaster";
 import { MasterFlowVisualizer } from "@/components/admin/MasterFlowVisualizer";
+import { SuperAdminCatalogEditor } from "@/components/admin/SuperAdminCatalogEditor";
 
 export default function SuperAdminCommandCenter3Page() {
   const [activeArea, setActiveArea] = useState<string>("overview");
@@ -257,7 +258,7 @@ export default function SuperAdminCommandCenter3Page() {
             { id: "inbox", label: "Business Inbox", badge: inboxTasks.length },
             { id: "ciudades_voladeros", label: "Ciudades & Voladeros" },
             { id: "proveedores", label: "Proveedores & Personas" },
-            { id: "tours_catalogo", label: "Tours & Catálogo" },
+            { id: "tours_catalogo", label: "Catálogo & Imágenes (Editable)" },
             { id: "marketing_marcas", label: "Marcas & Banners" },
             { id: "salud_seguridad", label: "Salud & Seguridad" },
             { id: "finanzas", label: "Finanzas & Ledger" },
@@ -597,35 +598,10 @@ export default function SuperAdminCommandCenter3Page() {
           </div>
         )}
 
-        {/* 6. TOURS & CATÁLOGO */}
+        {/* 6. CATÁLOGO, IMÁGENES & TOURS (FULL EDITABLE STUDIO) */}
         {activeArea === "tours_catalogo" && (
-          <div className="space-y-6 text-xs">
-            <div className="flex justify-between items-center">
-              <div>
-                <h2 className="text-xl font-bold font-serif">Gestor de Tours & Itinerarios Multi-Día</h2>
-                <p className="text-gray-400">Creación de rutas por etapas con mapas y recursos integrados.</p>
-              </div>
-              <Link
-                href="/tours"
-                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold"
-              >
-                Ver Catálogo de Tours
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-3">
-                <span className="text-[10px] font-bold text-[#F2C894] uppercase">Tour de 2 Días</span>
-                <h3 className="font-bold text-base text-white">Travesía Suroeste: Medellín → Jericó → Támesis</h3>
-                <p className="text-gray-400 text-[11px]">
-                  Etapa 1: Pista y curvas de asfalto · Etapa 2: Vuelo en parapente sobre el Cañón del Cauca.
-                </p>
-                <div className="flex justify-between items-center border-t border-white/10 pt-2 font-mono">
-                  <span className="font-bold text-white text-sm">{formatCop(1250000)} / pax</span>
-                  <span className="text-emerald-400 font-bold text-[10px]">PUBLICADO</span>
-                </div>
-              </div>
-            </div>
+          <div className="space-y-6">
+            <SuperAdminCatalogEditor />
           </div>
         )}
 
