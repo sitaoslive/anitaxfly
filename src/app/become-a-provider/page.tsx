@@ -103,12 +103,13 @@ export default function BecomeAProviderPage() {
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-            <a
-              href="#onboarding-wizard"
-              className="rounded-full bg-[#F2C894] px-8 py-3.5 text-xs font-bold uppercase tracking-wider text-[#0a1116] shadow-xl hover:bg-white transition"
+            <Link
+              href="/partners/join"
+              className="rounded-full bg-[#D1B77A] px-8 py-3.5 text-xs font-bold uppercase tracking-wider text-[#172B21] shadow-xl hover:bg-white transition flex items-center gap-2"
             >
-              Iniciar Solicitud de Vinculación
-            </a>
+              <span>Abrir Universal Partner Studio</span>
+              <Sparkles className="w-4 h-4" />
+            </Link>
             <Link
               href="/provider/dashboard"
               className="rounded-full border border-white/20 bg-white/5 px-6 py-3.5 text-xs font-bold text-white hover:bg-white/10 transition"
