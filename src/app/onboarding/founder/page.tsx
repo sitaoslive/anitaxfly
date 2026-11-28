@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   Compass,
@@ -8,591 +8,883 @@ import {
   Flag,
   Bike,
   Wind,
+  MapPin,
   Users,
   ShieldCheck,
+  Package,
+  ShoppingBag,
+  Handshake,
+  Crown,
+  Percent,
+  FileText,
+  CreditCard,
+  MessageSquare,
+  Globe,
+  Rocket,
   CheckCircle2,
+  AlertTriangle,
   ArrowRight,
   ArrowLeft,
   Sparkles,
   DollarSign,
-  FileText,
   Upload,
   Check,
   Zap,
+  Sliders,
+  Laptop,
+  Smartphone,
+  Tablet,
+  Eye,
+  FileSpreadsheet,
+  Plus,
+  Send,
+  Lock,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { formatCop } from "@/lib/domain/types";
+import {
+  OnboardingSpace,
+  OnboardingModuleId,
+  OnboardingModuleState,
+  calculateOnboardingProgress,
+  createDelegationInvite,
+  DelegationInvite,
+  DelegateRole,
+  extractStructuredCatalogFromText,
+  evaluateContentCompleteness,
+  evaluateDualLaunchGates,
+} from "@/lib/domain/onboarding-engine";
 
-interface FounderOnboardingState {
-  // Step 1: Legal
-  legalName: string;
-  nit: string;
-  rutUploaded: boolean;
-  bankName: string;
-  accountType: string;
-  accountNumber: string;
-  // Step 2: Brands
-  primaryBrand: string;
-  brandColors: {
-    forest: string;
-    champagne: string;
-    sage: string;
-  };
-  hasLogo: boolean;
-  // Step 3: Catalogs & Locations
-  voladeros: string[];
-  trackLocations: string[];
-  initialCoursesCount: number;
-  initialFlightsCount: number;
-  // Step 4: Team
-  invitedPilots: string[];
-  invitedInstructors: string[];
-  newInviteName: string;
-  newInviteRole: "pilot" | "instructor";
-  newInvitePhone: string;
-  // Step 5: Commercial & Dual Take-rate
-  providerProMonthlyCop: number;
-  clubMembershipCop: number;
-  alphaVisionRecoveryActive: boolean;
-  // Step 6: Launch
-  checklistConfirmed: boolean;
-}
+export default function FounderBusinessLaunchStudioPage() {
+  const [currentSpace, setCurrentSpace] = useState<OnboardingSpace>("configuracion");
+  const [activeModuleModal, setActiveModuleModal] = useState<OnboardingModuleId | null>(null);
 
-export default function FounderOnboardingPage() {
-  const [currentStep, setCurrentStep] = useState<number>(1);
-  const [isCompleted, setIsCompleted] = useState<boolean>(false);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
+  // Assisted Import Modal
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [extractedProposals, setExtractedProposals] = useState<any[]>([]);
 
-  const [state, setState] = useState<FounderOnboardingState>({
-    legalName: "Ride or Fly S.A.S. (En estructuración)",
-    nit: "901.849.201-4",
-    rutUploaded: true,
-    bankName: "Bancolombia",
-    accountType: "Ahorros",
-    accountNumber: "912-882104-55",
-    primaryBrand: "Cero a Cien × Skyfly",
-    brandColors: {
-      forest: "#172B21",
-      champagne: "#D1B77A",
-      sage: "#88C7A4",
+  // Collaborative Delegation Modal
+  const [delegateModalOpen, setDelegateModalOpen] = useState(false);
+  const [delegateName, setDelegateName] = useState("");
+  const [delegateEmail, setDelegateEmail] = useState("");
+  const [delegateRole, setDelegateRole] = useState<DelegateRole>("accountant");
+  const [delegateModules, setDelegateModules] = useState<OnboardingModuleId[]>(["empresa"]);
+  const [delegations, setDelegations] = useState<DelegationInvite[]>([
+    {
+      inviteId: "inv-01",
+      delegateName: "Dra. Natalia Gómez",
+      delegateEmail: "natalia@asesoresjuridicos.co",
+      delegateRole: "legal_adviser",
+      assignedModules: ["legal"],
+      invitedBy: "Anita (Fundadora)",
+      expiresAt: "2026-12-05T00:00:00Z",
+      status: "pending",
     },
-    hasLogo: true,
-    voladeros: ["San Félix (Bello/Medellín)", "Cañón del Chicamocha (Santander)", "Sopó (Cundinamarca)"],
-    trackLocations: ["Territorio Moto Pista Medellín", "Pista Off-Road Llanogrande"],
-    initialCoursesCount: 4,
-    initialFlightsCount: 3,
-    invitedPilots: ["Capitán Carlos Mendoza", "Andrea Restrepo"],
-    invitedInstructors: ["Mateo Gaviria", "Sebastián Henao"],
-    newInviteName: "",
-    newInviteRole: "pilot",
-    newInvitePhone: "",
-    providerProMonthlyCop: 79900,
-    clubMembershipCop: 29900,
-    alphaVisionRecoveryActive: true,
-    checklistConfirmed: true,
+    {
+      inviteId: "inv-02",
+      delegateName: "Carlos Restrepo",
+      delegateEmail: "carlos@contadores.co",
+      delegateRole: "accountant",
+      assignedModules: ["empresa", "pagos"],
+      invitedBy: "Anita (Fundadora)",
+      expiresAt: "2026-12-05T00:00:00Z",
+      status: "accepted",
+    },
+  ]);
+
+  // Preview Switcher State
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile" | "tablet">("desktop");
+  const [previewPersona, setPreviewPersona] = useState<"guest" | "club_member" | "moto_student" | "fly_customer">("club_member");
+
+  // Dual Launch Gates State
+  const [businessLaunchApproved, setBusinessLaunchApproved] = useState(false);
+  const [technicalGateApproved, setTechnicalGateApproved] = useState(false);
+
+  // Canonical Form Inputs
+  const [legalName, setLegalName] = useState("Ride or Fly S.A.S. (Cero a Cien × Skyfly)");
+  const [nit, setNit] = useState("901.849.201-4");
+  const [bankAccount, setBankAccount] = useState("Bancolombia Ahorros 912-882104-55");
+  const [primaryBrandName, setPrimaryBrandName] = useState("Cero a Cien × Skyfly");
+  const [hasLogo, setHasLogo] = useState(true);
+  const [coursesCount, setCoursesCount] = useState(4);
+  const [flightsCount, setFlightsCount] = useState(3);
+  const [voladerosCount, setVoladerosCount] = useState(3);
+  const [hasLegalConsent, setHasLegalConsent] = useState(true);
+
+  // 16 Business Modules State
+  const [modules, setModules] = useState<Record<OnboardingModuleId, OnboardingModuleState>>({
+    empresa: { id: "empresa", title: "Mi Empresa", category: "core", isMandatory: true, status: "configurado", completionScore: 100 },
+    marcas: { id: "marcas", title: "Mis Marcas", category: "core", isMandatory: true, status: "configurado", completionScore: 100 },
+    ride: { id: "ride", title: "RIDE Studio", category: "operations", isMandatory: true, status: "configurado", completionScore: 100 },
+    fly: { id: "fly", title: "FLY Studio", category: "operations", isMandatory: true, status: "configurado", completionScore: 100 },
+    tours: { id: "tours", title: "Tours & Rutas", category: "operations", isMandatory: false, status: "en_progreso", completionScore: 60 },
+    equipo: { id: "equipo", title: "Mi Equipo", category: "operations", isMandatory: true, status: "en_progreso", completionScore: 75 },
+    recursos: { id: "recursos", title: "Equipos & Motos", category: "operations", isMandatory: false, status: "guardado", completionScore: 50 },
+    tienda: { id: "tienda", title: "Mi Tienda", category: "commercial", isMandatory: false, status: "guardado", completionScore: 40 },
+    partners: { id: "partners", title: "Alianzas & Marcas", category: "commercial", isMandatory: false, status: "guardado", completionScore: 50 },
+    membresias: { id: "membresias", title: "Membresías Club", category: "commercial", isMandatory: true, status: "configurado", completionScore: 100 },
+    comercial: { id: "comercial", title: "Comisiones & Tarifas", category: "commercial", isMandatory: true, status: "aprobado", completionScore: 100 },
+    legal: { id: "legal", title: "Legal & Seguridad", category: "compliance", isMandatory: true, status: "configurado", completionScore: 100 },
+    pagos: { id: "pagos", title: "Mis Pagos", category: "compliance", isMandatory: true, status: "en_progreso", completionScore: 70 },
+    canales: { id: "canales", title: "Canales & WhatsApp", category: "growth", isMandatory: false, status: "guardado", completionScore: 50 },
+    website: { id: "website", title: "Website & App CMS", category: "growth", isMandatory: true, status: "configurado", completionScore: 100 },
+    lanzamiento: { id: "lanzamiento", title: "Centro de Lanzamiento", category: "core", isMandatory: true, status: "pendiente_revision", completionScore: 80 },
   });
 
-  const steps = [
-    { number: 1, title: "Entidad Legal", desc: "NIT, RUT y Cuenta Bancaria", icon: Building2 },
-    { number: 2, title: "Marcas & ADN", desc: "Cero a Cien, Skyfly y Paleta", icon: Flag },
-    { number: 3, title: "Catálogo & Sedes", desc: "Voladeros, pistas y cursos", icon: Wind },
-    { number: 4, title: "Equipo & Pilotos", desc: "Instructores y staff FAI", icon: Users },
-    { number: 5, title: "Modelo Comercial", desc: "Comisión dual y Alpha Vision", icon: DollarSign },
-    { number: 6, title: "Lanzamiento", desc: "Auditoría final y activación", icon: Sparkles },
-  ];
+  const progress = useMemo(() => calculateOnboardingProgress(modules), [modules]);
 
-  const handleAddTeamMember = () => {
-    if (!state.newInviteName.trim()) return;
-    if (state.newInviteRole === "pilot") {
-      setState((prev) => ({
-        ...prev,
-        invitedPilots: [...prev.invitedPilots, prev.newInviteName],
-        newInviteName: "",
-        newInvitePhone: "",
-      }));
-    } else {
-      setState((prev) => ({
-        ...prev,
-        invitedInstructors: [...prev.invitedInstructors, prev.newInviteName],
-        newInviteName: "",
-        newInvitePhone: "",
-      }));
-    }
+  const completenessAudit = useMemo(() => {
+    return evaluateContentCompleteness({
+      legalName,
+      nit,
+      hasLogo,
+      coursesCount,
+      flightsCount,
+      voladerosCount,
+      hasLegalConsent,
+      hasBankInfo: Boolean(bankAccount),
+    });
+  }, [legalName, nit, hasLogo, coursesCount, flightsCount, voladerosCount, hasLegalConsent, bankAccount]);
+
+  const dualGates = useMemo(() => {
+    return evaluateDualLaunchGates(businessLaunchApproved, technicalGateApproved, completenessAudit.issues);
+  }, [businessLaunchApproved, technicalGateApproved, completenessAudit.issues]);
+
+  const handleRunExtract = () => {
+    if (!importText.trim()) return;
+    const extracted = extractStructuredCatalogFromText(importText);
+    setExtractedProposals(extracted);
   };
 
-  const handleCompleteLaunch = async () => {
-    setIsSaving(true);
-    try {
-      // Disparar sincronización hacia el backend y n8n
-      await fetch("/api/n8n/dispatch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventType: "founder.onboarding.completed",
-          entityId: "anita-onboarding-01",
-          data: {
-            legalName: state.legalName,
-            nit: state.nit,
-            primaryBrand: state.primaryBrand,
-            pilotsCount: state.invitedPilots.length,
-            instructorsCount: state.invitedInstructors.length,
-            voladeros: state.voladeros,
-            completedAt: new Date().toISOString(),
-          },
-        }),
-      }).catch(() => {});
+  const handleMergeProposals = () => {
+    setCoursesCount((prev) => prev + extractedProposals.length);
+    alert(`¡Éxito! Se han incorporado ${extractedProposals.length} servicios al catálogo de Cero a Cien.`);
+    setImportModalOpen(false);
+    setImportText("");
+    setExtractedProposals([]);
+  };
 
-      setIsCompleted(true);
-    } finally {
-      setIsSaving(false);
-    }
+  const handleCreateDelegation = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!delegateName || !delegateEmail) return;
+
+    const newInvite = createDelegationInvite(
+      delegateName,
+      delegateEmail,
+      delegateRole,
+      delegateModules,
+      "Anita (Fundadora)"
+    );
+
+    setDelegations((prev) => [...prev, newInvite]);
+    setDelegateModalOpen(false);
+    setDelegateName("");
+    setDelegateEmail("");
+    alert(`Invitación de colaboración segura enviada a ${delegateEmail} con acceso exclusivo a los módulos seleccionados.`);
   };
 
   return (
-    <div className="min-h-screen bg-[#19201E] text-[#F7F5EE] py-10 px-4 sm:px-6 font-sans">
-      <DemoDisclaimerStrip context="Founder Onboarding Wizard · Configuración Guiada Inicial de Negocio para Anita." />
+    <div className="min-h-screen bg-[#19201E] text-[#FCFBF7] font-sans pb-24">
+      <DemoDisclaimerStrip context="Founder Business Launch Studio · Ride or Fly × Alpha Vision Method LLC." />
 
-      <div className="max-w-4xl mx-auto space-y-8">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
+      {/* TOP HEADER */}
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#172B21]/95 backdrop-blur-xl px-6 py-4 shadow-xl">
+        <div className="mx-auto max-w-7xl flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#172B21] border border-[#D1B77A]/40 flex items-center justify-center text-[#D1B77A] font-bold text-lg shadow-lg">
+            <div className="w-11 h-11 rounded-2xl bg-[#D1B77A] text-[#172B21] flex items-center justify-center font-bold text-lg shadow-md border border-[#D1B77A]/40">
               <Compass className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-[10px] font-mono text-[#D1B77A] font-bold tracking-widest uppercase">
-                ADVENTURE OS · FOUNDER STUDIO
-              </span>
-              <h1 className="text-2xl md:text-3xl font-serif font-bold text-white">
-                Bienvenida, Anita. Configuremos tu Ecosistema.
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg md:text-xl font-bold font-serif text-white">Founder Launch Studio</h1>
+                <span className="rounded-full bg-[#88C7A4]/20 text-[#88C7A4] border border-[#88C7A4]/30 px-2.5 py-0.5 text-[10px] font-mono font-bold">
+                  {progress.overallPercentage}% COMPLETADO
+                </span>
+              </div>
+              <p className="text-xs text-gray-400">
+                Bienvenida, Anita. Construye el futuro de tu negocio.
+              </p>
             </div>
           </div>
 
-          <Link
-            href="/admin/super"
-            className="text-xs text-gray-400 hover:text-white transition flex items-center gap-1 self-start md:self-auto"
-          >
-            Ir a Super Admin <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          {/* Quick Actions */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setImportModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-gray-200 hover:text-white hover:border-[#D1B77A] transition flex items-center gap-1.5"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#D1B77A]" /> Importar Todo
+            </button>
+            <button
+              type="button"
+              onClick={() => setDelegateModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-gray-200 hover:text-white hover:border-[#88C7A4] transition flex items-center gap-1.5"
+            >
+              <Users className="w-3.5 h-3.5 text-[#88C7A4]" /> Delegar Tareas
+            </button>
+            <Link
+              href="/admin/super"
+              className="px-4 py-2 rounded-xl bg-[#D1B77A] text-[#172B21] font-bold text-xs hover:bg-[#c4a96b] transition flex items-center gap-1.5 shadow-md"
+            >
+              Super Admin <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
+      </header>
 
-        {/* Stepper Bar */}
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
-          {steps.map((s) => {
-            const Icon = s.icon;
-            const isCurrent = currentStep === s.number;
-            const isDone = currentStep > s.number || isCompleted;
+      {/* 5 PRINCIPAL SPACES TABS (SECTION 06) */}
+      <div className="border-b border-white/10 bg-[#12221A] px-6 py-2">
+        <div className="mx-auto max-w-7xl flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {[
+            { id: "configuracion", label: "Mi Configuración", icon: Sliders, badge: "16 Módulos" },
+            { id: "equipo", label: "Mi Equipo & Delegación", icon: Users, badge: `${delegations.length} Invitados` },
+            { id: "plataforma", label: "Mi Plataforma (Live Preview)", icon: Eye, badge: "Desktop / Móvil" },
+            { id: "alpha_vision", label: "Alpha Vision Progress", icon: Sparkles, badge: "7 Tracks" },
+            { id: "lanzamiento", label: "Mi Lanzamiento (Go-Live)", icon: Rocket, badge: dualGates.canGoLive ? "LISTO" : "PENDIENTE" },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = currentSpace === tab.id;
             return (
               <button
-                key={s.number}
+                key={tab.id}
                 type="button"
-                onClick={() => setCurrentStep(s.number)}
-                className={`p-3 rounded-2xl text-left border transition ${
-                  isCurrent
-                    ? "bg-[#D1B77A] text-[#172B21] border-[#D1B77A] shadow-lg font-bold"
-                    : isDone
-                    ? "bg-[#172B21] text-[#88C7A4] border-[#88C7A4]/30 hover:border-[#88C7A4]"
-                    : "bg-white/5 text-gray-400 border-white/5 hover:border-white/10"
+                onClick={() => setCurrentSpace(tab.id as any)}
+                className={`px-4 py-2 rounded-2xl whitespace-nowrap transition flex items-center gap-2 text-xs font-semibold ${
+                  isActive
+                    ? "bg-[#D1B77A] text-[#172B21] font-bold shadow-lg"
+                    : "bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] font-mono font-bold">PASO 0{s.number}</span>
-                  {isDone ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Icon className="w-3.5 h-3.5 opacity-60" />
-                  )}
-                </div>
-                <div className="text-xs font-semibold truncate">{s.title}</div>
-                <div className="text-[10px] opacity-75 truncate">{s.desc}</div>
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                  isActive ? "bg-black text-[#D1B77A]" : "bg-black/40 text-gray-400"
+                }`}>
+                  {tab.badge}
+                </span>
               </button>
             );
           })}
         </div>
+      </div>
 
-        {/* Dynamic Step Content */}
-        {!isCompleted ? (
-          <div className="bg-[#172B21]/90 rounded-3xl border border-white/15 p-6 md:p-8 shadow-2xl backdrop-blur-md space-y-6">
-            {/* PASO 1: Entidad Legal */}
-            {currentStep === 1 && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="border-b border-white/10 pb-4">
-                  <h2 className="text-xl font-bold font-serif text-white">01. Estructura Legal y Financiera</h2>
-                  <p className="text-xs text-gray-400 mt-1">
-                    Configura la persona jurídica titular para la recaudación mediante Wompi, liquidaciones bancarias y facturación electrónica.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <label className="block text-gray-400 font-mono mb-1">Razón Social / Titular</label>
-                    <input
-                      type="text"
-                      value={state.legalName}
-                      onChange={(e) => setState({ ...state, legalName: e.target.value })}
-                      className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D1B77A]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-gray-400 font-mono mb-1">NIT / Cédula de Ciudadanía</label>
-                    <input
-                      type="text"
-                      value={state.nit}
-                      onChange={(e) => setState({ ...state, nit: e.target.value })}
-                      className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D1B77A]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-gray-400 font-mono mb-1">Banco Receptor de Liquidaciones</label>
-                    <input
-                      type="text"
-                      value={state.bankName}
-                      onChange={(e) => setState({ ...state, bankName: e.target.value })}
-                      className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D1B77A]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-gray-400 font-mono mb-1">Número de Cuenta</label>
-                    <input
-                      type="text"
-                      value={state.accountNumber}
-                      onChange={(e) => setState({ ...state, accountNumber: e.target.value })}
-                      className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D1B77A]"
-                    />
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-black/30 border border-dashed border-[#88C7A4]/40 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <FileText className="w-5 h-5 text-[#88C7A4]" />
-                    <div>
-                      <div className="text-xs font-bold text-white">RUT Actualizado (PDF)</div>
-                      <div className="text-[10px] text-gray-400">Verificado: Responsable de IVA régimen común</div>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
-                    ADJUNTADO
+      <div className="mx-auto max-w-7xl px-6 py-8">
+        {/* ==================================================== */}
+        {/* SPACE 1: MI CONFIGURACIÓN (16 MÓDULOS EMPRESARIALES) */}
+        {/* ==================================================== */}
+        {currentSpace === "configuracion" && (
+          <div className="space-y-8 animate-fadeIn">
+            {/* Banner de bienvenida Anita */}
+            <div className="rounded-3xl border border-[#D1B77A]/30 bg-gradient-to-r from-[#172B21] via-[#20392C] to-[#172B21] p-8 shadow-2xl relative overflow-hidden">
+              <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-[url('https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=800&q=80')] bg-cover bg-center opacity-20 pointer-events-none" />
+              <div className="max-w-2xl space-y-3 relative z-10">
+                <span className="text-[10px] font-mono text-[#D1B77A] uppercase font-bold tracking-widest block">
+                  ADVENTURE OS · FOUNDER EXPERIENCE
+                </span>
+                <h2 className="text-2xl md:text-4xl font-serif font-bold text-white leading-tight">
+                  Bienvenida, Anita. Hoy comenzamos a construir el futuro de tu negocio.
+                </h2>
+                <p className="text-xs md:text-sm text-gray-300 leading-relaxed">
+                  Aquí podrás configurar tus marcas, experiencias, equipo, productos y toda la información necesaria para poner en marcha tu nueva plataforma. Alpha Vision se encargará de acompañarte en la parte tecnológica.
+                </p>
+                <div className="flex items-center gap-3 pt-2">
+                  <span className="text-xs text-[#88C7A4] font-mono flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4" /> {progress.mandatoryCompletedCount} de {progress.mandatoryTotalCount} módulos obligatorios listos
                   </span>
                 </div>
               </div>
-            )}
+            </div>
 
-            {/* PASO 2: Marcas & Identidad */}
-            {currentStep === 2 && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="border-b border-white/10 pb-4">
-                  <h2 className="text-xl font-bold font-serif text-white">02. Identidad de Marcas y Universo Visual</h2>
-                  <p className="text-xs text-gray-400 mt-1">
-                    Ride or Fly integra dos mundos complementarios bajo el sistema de diseño Adventure Editorial Luxury.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Bike className="w-4 h-4 text-[#88C7A4]" />
-                        <span className="text-xs font-bold text-white">Cero a Cien Academy</span>
-                      </div>
-                      <span className="text-[10px] font-mono text-[#88C7A4]">RIDE</span>
-                    </div>
-                    <p className="text-[11px] text-gray-300">
-                      Tierra, exploración, asfalto y off-road. Formación técnica en moto de principiante a avanzado.
-                    </p>
-                    <div className="flex gap-2">
-                      <div className="w-6 h-6 rounded-full bg-[#172B21] border border-white/20" title="Forest #172B21" />
-                      <div className="w-6 h-6 rounded-full bg-[#88C7A4]" title="Sage #88C7A4" />
-                      <div className="w-6 h-6 rounded-full bg-[#19201E]" title="Carbon #19201E" />
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Wind className="w-4 h-4 text-[#BCDCE8]" />
-                        <span className="text-xs font-bold text-white">Skyfly Paragliding</span>
-                      </div>
-                      <span className="text-[10px] font-mono text-[#BCDCE8]">FLY</span>
-                    </div>
-                    <p className="text-[11px] text-gray-300">
-                      Cielo, aire y libertad. Vuelos panorámicos tándem y expediciones térmicas en los mejores voladeros.
-                    </p>
-                    <div className="flex gap-2">
-                      <div className="w-6 h-6 rounded-full bg-[#BCDCE8]" title="Sky #BCDCE8" />
-                      <div className="w-6 h-6 rounded-full bg-[#D1B77A]" title="Champagne #D1B77A" />
-                      <div className="w-6 h-6 rounded-full bg-[#F5F2E9]" title="Ivory #F5F2E9" />
-                    </div>
-                  </div>
-                </div>
+            {/* Grid de 16 Módulos */}
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-bold font-serif text-white uppercase tracking-wider">
+                  Módulos de Configuración de Negocio (16)
+                </h3>
+                <span className="text-[11px] font-mono text-gray-400">
+                  Autosave activo · Sincronización continua
+                </span>
               </div>
-            )}
 
-            {/* PASO 3: Catálogo & Sedes */}
-            {currentStep === 3 && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="border-b border-white/10 pb-4">
-                  <h2 className="text-xl font-bold font-serif text-white">03. Voladeros Oficiales y Pistas Autorizadas</h2>
-                  <p className="text-xs text-gray-400 mt-1">
-                    Ubicaciones físicas verificadas con coordenadas de despegue y aterrizaje para operaciones reales.
-                  </p>
-                </div>
-
-                <div className="space-y-3 text-xs">
-                  <span className="text-[10px] font-mono text-[#D1B77A] uppercase font-bold block">
-                    VOLADEROS ACTIVOS SKYFLY
-                  </span>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {state.voladeros.map((v, i) => (
-                      <div key={i} className="p-3 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between">
-                        <span className="font-semibold text-white">{v}</span>
-                        <Check className="w-3.5 h-3.5 text-[#88C7A4]" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-3 text-xs pt-2">
-                  <span className="text-[10px] font-mono text-[#88C7A4] uppercase font-bold block">
-                    PISTAS & CIRCUITOS CERO A CIEN
-                  </span>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {state.trackLocations.map((t, i) => (
-                      <div key={i} className="p-3 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between">
-                        <span className="font-semibold text-white">{t}</span>
-                        <Check className="w-3.5 h-3.5 text-[#88C7A4]" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* PASO 4: Equipo & Pilotos */}
-            {currentStep === 4 && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="border-b border-white/10 pb-4">
-                  <h2 className="text-xl font-bold font-serif text-white">04. Equipo Operativo y Pilotos FAI</h2>
-                  <p className="text-xs text-gray-400 mt-1">
-                    Invita a los primeros profesionales certificados con acceso restringido a sus cockpits operativos.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                  <div className="md:col-span-1">
-                    <label className="block text-gray-400 font-mono mb-1">Nombre Completo</label>
-                    <input
-                      type="text"
-                      placeholder="Ej. Juan Pérez"
-                      value={state.newInviteName}
-                      onChange={(e) => setState({ ...state, newInviteName: e.target.value })}
-                      className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#D1B77A]"
-                    />
-                  </div>
-
-                  <div className="md:col-span-1">
-                    <label className="block text-gray-400 font-mono mb-1">Rol Operativo</label>
-                    <select
-                      value={state.newInviteRole}
-                      onChange={(e) => setState({ ...state, newInviteRole: e.target.value as any })}
-                      className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#D1B77A]"
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  { id: "empresa", title: "01. Mi Empresa", desc: "NIT, RUT y Cuenta Bancaria", icon: Building2, status: modules.empresa.status },
+                  { id: "marcas", title: "02. Mis Marcas", desc: "Cero a Cien, Skyfly y Paleta", icon: Flag, status: modules.marcas.status },
+                  { id: "ride", title: "03. RIDE Studio", desc: "Cursos, motos y pistas", icon: Bike, status: modules.ride.status },
+                  { id: "fly", title: "04. FLY Studio", desc: "Vuelos tándem y voladeros", icon: Wind, status: modules.fly.status },
+                  { id: "tours", title: "05. Tours & Rutas", desc: "Itinerarios y guías de ruta", icon: MapPin, status: modules.tours.status },
+                  { id: "equipo", title: "06. Mi Equipo", desc: "Pilotos FAI e instructores", icon: Users, status: modules.equipo.status },
+                  { id: "recursos", title: "07. Equipos & Motos", desc: "Flota, paracaídas y taller", icon: Package, status: modules.recursos.status },
+                  { id: "tienda", title: "08. Mi Tienda", desc: "Jerseys, cascos y accesorios", icon: ShoppingBag, status: modules.tienda.status },
+                  { id: "partners", title: "09. Alianzas & Marcas", desc: "Concesionarios y marcas", icon: Handshake, status: modules.partners.status },
+                  { id: "membresias", title: "10. Membresías Club", desc: "Explorer $0 y Club $29.900", icon: Crown, status: modules.membresias.status },
+                  { id: "comercial", title: "11. Comisiones", desc: "Take-rate dual (10%/4%)", icon: Percent, status: modules.comercial.status },
+                  { id: "legal", title: "12. Legal & Seguridad", desc: "Términos, Ley 1581 y pólizas", icon: FileText, status: modules.legal.status },
+                  { id: "pagos", title: "13. Mis Pagos", desc: "Wompi, Whop y liquidaciones", icon: CreditCard, status: modules.pagos.status },
+                  { id: "canales", title: "14. Canales", desc: "WhatsApp Oficial y Meta", icon: MessageSquare, status: modules.canales.status },
+                  { id: "website", title: "15. Website & App", desc: "CMS visual y hero media", icon: Globe, status: modules.website.status },
+                  { id: "lanzamiento", title: "16. Lanzamiento", desc: "Auditoría final y Go-Live", icon: Rocket, status: modules.lanzamiento.status },
+                ].map((m) => {
+                  const Icon = m.icon;
+                  const isDone = m.status === "configurado" || m.status === "aprobado";
+                  return (
+                    <div
+                      key={m.id}
+                      onClick={() => setActiveModuleModal(m.id as any)}
+                      className="cursor-pointer group rounded-2xl border border-white/10 bg-[#172B21]/80 hover:bg-[#172B21] hover:border-[#D1B77A] p-4 transition space-y-3 shadow-lg flex flex-col justify-between"
                     >
-                      <option value="pilot">Piloto Tándem (Skyfly Cockpit)</option>
-                      <option value="instructor">Instructor de Moto (Cero a Cien OS)</option>
-                    </select>
-                  </div>
-
-                  <div className="md:col-span-1 flex items-end">
-                    <button
-                      type="button"
-                      onClick={handleAddTeamMember}
-                      className="w-full py-2 bg-[#D1B77A] text-[#172B21] rounded-xl font-bold text-xs hover:bg-[#c4a96b] transition"
-                    >
-                      + Invitar al Equipo
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-2">
-                  <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
-                    <span className="text-[10px] font-mono text-[#D1B77A] font-bold uppercase">
-                      PILOTOS TÁNDEM ({state.invitedPilots.length})
-                    </span>
-                    {state.invitedPilots.map((p, idx) => (
-                      <div key={idx} className="flex items-center justify-between py-1 border-b border-white/5">
-                        <span className="text-gray-200">{p}</span>
-                        <span className="text-[10px] text-emerald-400 font-mono">Licencia FAI OK</span>
+                      <div className="flex items-center justify-between">
+                        <div className="w-9 h-9 rounded-xl bg-black/40 border border-white/10 flex items-center justify-center text-[#D1B77A] group-hover:scale-105 transition">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                          isDone
+                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                            : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                        }`}>
+                          {m.status.toUpperCase()}
+                        </span>
                       </div>
-                    ))}
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
-                    <span className="text-[10px] font-mono text-[#88C7A4] font-bold uppercase">
-                      INSTRUCTORES CERO A CIEN ({state.invitedInstructors.length})
-                    </span>
-                    {state.invitedInstructors.map((ins, idx) => (
-                      <div key={idx} className="flex items-center justify-between py-1 border-b border-white/5">
-                        <span className="text-gray-200">{ins}</span>
-                        <span className="text-[10px] text-emerald-400 font-mono">Certificado Instructor</span>
+                      <div>
+                        <h4 className="text-xs font-bold text-white group-hover:text-[#D1B77A] transition">{m.title}</h4>
+                        <p className="text-[11px] text-gray-400 mt-0.5 line-clamp-1">{m.desc}</p>
                       </div>
-                    ))}
-                  </div>
-                </div>
+                      <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] font-mono text-gray-400 group-hover:text-white">
+                        <span>Configurar</span>
+                        <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition" />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            )}
-
-            {/* PASO 5: Modelo Comercial */}
-            {currentStep === 5 && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="border-b border-white/10 pb-4">
-                  <h2 className="text-xl font-bold font-serif text-white">05. Comisiones Duales y Alianza Tecnológica</h2>
-                  <p className="text-xs text-gray-400 mt-1">
-                    Reglas transparentes de take-rate según la procedencia del cliente y tracking automatizado de la alianza con Alpha Vision.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                  <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-1">
-                    <span className="text-[10px] font-mono text-gray-400 font-bold uppercase">ADVENTURE PARTNER</span>
-                    <div className="text-lg font-bold text-white">$0 / mes</div>
-                    <div className="text-[11px] text-[#88C7A4]">18% Marketplace · 8% Directo</div>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-black/40 border border-[#D1B77A]/50 space-y-1">
-                    <span className="text-[10px] font-mono text-[#D1B77A] font-bold uppercase">ADVENTURE PRO</span>
-                    <div className="text-lg font-bold text-white">$79.900 COP / mes</div>
-                    <div className="text-[11px] text-[#D1B77A]">10% Marketplace · 4% Directo</div>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-1">
-                    <span className="text-[10px] font-mono text-gray-400 font-bold uppercase">ADVENTURE BUSINESS</span>
-                    <div className="text-lg font-bold text-white">$249.900 COP / mes</div>
-                    <div className="text-[11px] text-gray-300">6% Marketplace · 2% Directo</div>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-gradient-to-r from-[#172B21] to-[#201d33] border border-indigo-500/30 flex items-center justify-between text-xs">
-                  <div>
-                    <div className="font-bold text-white flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-indigo-400" /> Alianza Alpha Vision Method LLC
-                    </div>
-                    <div className="text-[11px] text-gray-300 mt-0.5">
-                      Fase de Recuperación Activa: Participación del 8% al 50% según línea hasta alcanzar $60.000.000 COP.
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono px-2 py-1 rounded bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-500/30">
-                    CONECTADO
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* PASO 6: Lanzamiento & Auditoría */}
-            {currentStep === 6 && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="border-b border-white/10 pb-4">
-                  <h2 className="text-xl font-bold font-serif text-white">06. Verificación Final de Lanzamiento</h2>
-                  <p className="text-xs text-gray-400 mt-1">
-                    Confirmación de los 32 puntos de control operacional, seguridad aérea, privacidad y conciliación.
-                  </p>
-                </div>
-
-                <div className="space-y-3 text-xs">
-                  <label className="flex items-start gap-3 p-3 rounded-2xl bg-black/30 border border-white/10 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={state.checklistConfirmed}
-                      onChange={(e) => setState({ ...state, checklistConfirmed: e.target.checked })}
-                      className="mt-1 rounded text-[#D1B77A] focus:ring-0"
-                    />
-                    <div>
-                      <span className="font-bold text-white block">
-                        Confirmo que las tarifas, pólizas de seguro y políticas legales han sido revisadas.
-                      </span>
-                      <span className="text-[11px] text-gray-400">
-                        La autorización de vuelos y entrenamientos dependerá siempre del checklist humano en voladero y pista.
-                      </span>
-                    </div>
-                  </label>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3">
-                  <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0" />
-                  <div className="text-xs">
-                    <div className="font-bold text-emerald-300">Ecosistema Listo para Despliegue en Producción</div>
-                    <div className="text-[11px] text-gray-300">
-                      Al hacer clic abajo, se sincronizará la configuración inicial en el Super Admin Cockpit.
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Navigation buttons */}
-            <div className="flex items-center justify-between pt-4 border-t border-white/10">
-              <button
-                type="button"
-                disabled={currentStep === 1}
-                onClick={() => setCurrentStep((prev) => Math.max(1, prev - 1))}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-300 hover:text-white transition disabled:opacity-30 disabled:pointer-events-none flex items-center gap-1.5"
-              >
-                <ArrowLeft className="w-4 h-4" /> Anterior
-              </button>
-
-              {currentStep < 6 ? (
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep((prev) => Math.min(6, prev + 1))}
-                  className="px-6 py-2.5 rounded-xl text-xs font-bold bg-[#D1B77A] text-[#172B21] hover:bg-[#c4a96b] transition flex items-center gap-2 shadow-lg"
-                >
-                  Siguiente <ArrowRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={!state.checklistConfirmed || isSaving}
-                  onClick={handleCompleteLaunch}
-                  className="px-6 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-black hover:bg-emerald-400 transition flex items-center gap-2 shadow-lg disabled:opacity-40"
-                >
-                  {isSaving ? "Activando Ecosistema..." : "Completar Onboarding y Lanzar"} <Sparkles className="w-4 h-4" />
-                </button>
-              )}
             </div>
           </div>
-        ) : (
-          /* Success Screen */
-          <div className="bg-[#172B21] rounded-3xl border border-[#D1B77A]/40 p-8 text-center space-y-6 shadow-2xl animate-fadeIn">
-            <div className="w-16 h-16 rounded-full bg-[#D1B77A]/20 border border-[#D1B77A] text-[#D1B77A] flex items-center justify-center mx-auto text-2xl">
-              <Sparkles className="w-8 h-8" />
+        )}
+
+        {/* ==================================================== */}
+        {/* SPACE 2: MI EQUIPO & DELEGACIÓN COLABORATIVA         */}
+        {/* ==================================================== */}
+        {currentSpace === "equipo" && (
+          <div className="space-y-6 animate-fadeIn">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <span className="text-[10px] font-mono text-[#88C7A4] font-bold uppercase">
+                  CENTRO DE COLABORACIÓN Y DELEGACIÓN
+                </span>
+                <h2 className="text-xl font-bold font-serif text-white">Equipo e Invitaciones con Acceso Acotado</h2>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Anita no tiene que llenar todo sola. Invita a tu contador, abogado o jefe de pista a completar únicamente su sección.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDelegateModalOpen(true)}
+                className="px-4 py-2.5 rounded-xl bg-[#88C7A4] text-[#172B21] font-bold text-xs hover:bg-[#78b393] transition flex items-center gap-1.5 self-start md:self-auto shadow-lg"
+              >
+                <Plus className="w-4 h-4" /> Asignar Nueva Tarea
+              </button>
             </div>
 
-            <div className="space-y-2 max-w-md mx-auto">
-              <h2 className="text-2xl font-bold font-serif text-white">¡Ecosistema Configurado con Éxito!</h2>
-              <p className="text-xs text-gray-300 leading-relaxed">
-                Anita, tu plataforma Ride or Fly está lista. Todos los voladeros, marcas, tarifas de membresía y cockpits de pilotos han sido sincronizados.
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {delegations.map((del) => (
+                <div key={del.inviteId} className="p-4 rounded-2xl bg-[#172B21] border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-bold text-white">{del.delegateName}</h4>
+                      <p className="text-[11px] text-gray-400">{del.delegateEmail}</p>
+                    </div>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                      ROL: {del.delegateRole.toUpperCase()}
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                    <span className="text-[10px] font-mono text-gray-400 block">Módulos Asignados (Acceso Restringido):</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {del.assignedModules.map((mod) => (
+                        <span key={mod} className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/10 text-white">
+                          /{mod}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[10px] text-gray-400 font-mono pt-1">
+                    <span>Expira: {new Date(del.expiresAt).toLocaleDateString()}</span>
+                    <span className="text-emerald-400 font-bold">ESTADO: {del.status.toUpperCase()}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* SPACE 3: MI PLATAFORMA (LIVE PREVIEW STUDIO)        */}
+        {/* ==================================================== */}
+        {currentSpace === "plataforma" && (
+          <div className="space-y-6 animate-fadeIn">
+            {/* Toolbar Switcher */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-[#172B21] border border-white/10">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-white">Dispositivo:</span>
+                <div className="flex rounded-xl bg-black/40 p-1 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDevice("desktop")}
+                    className={`p-1.5 rounded-lg text-xs flex items-center gap-1 ${
+                      previewDevice === "desktop" ? "bg-[#D1B77A] text-[#172B21] font-bold" : "text-gray-400 hover:text-white"
+                    }`}
+                  >
+                    <Laptop className="w-3.5 h-3.5" /> Desktop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDevice("tablet")}
+                    className={`p-1.5 rounded-lg text-xs flex items-center gap-1 ${
+                      previewDevice === "tablet" ? "bg-[#D1B77A] text-[#172B21] font-bold" : "text-gray-400 hover:text-white"
+                    }`}
+                  >
+                    <Tablet className="w-3.5 h-3.5" /> Tablet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDevice("mobile")}
+                    className={`p-1.5 rounded-lg text-xs flex items-center gap-1 ${
+                      previewDevice === "mobile" ? "bg-[#D1B77A] text-[#172B21] font-bold" : "text-gray-400 hover:text-white"
+                    }`}
+                  >
+                    <Smartphone className="w-3.5 h-3.5" /> Móvil
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-white">Visualizar como:</span>
+                <select
+                  value={previewPersona}
+                  onChange={(e) => setPreviewPersona(e.target.value as any)}
+                  className="bg-black/40 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#D1B77A]"
+                >
+                  <option value="guest">Visitante no registrado</option>
+                  <option value="club_member">Miembro Ride or Fly Club (Tarifas con descuento)</option>
+                  <option value="moto_student">Estudiante Academia Cero a Cien</option>
+                  <option value="fly_customer">Pasajero Tándem Skyfly</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Embedded Live Preview Container */}
+            <div className={`mx-auto transition-all duration-300 rounded-3xl overflow-hidden border border-white/20 shadow-2xl bg-black ${
+              previewDevice === "mobile"
+                ? "max-w-sm h-[680px]"
+                : previewDevice === "tablet"
+                ? "max-w-2xl h-[700px]"
+                : "w-full h-[720px]"
+            }`}>
+              <iframe
+                src="/explore"
+                title="Live Platform Preview"
+                className="w-full h-full border-none"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* SPACE 4: ALPHA VISION TECHNICAL PROGRESS CENTER      */}
+        {/* ==================================================== */}
+        {currentSpace === "alpha_vision" && (
+          <div className="space-y-6 animate-fadeIn">
+            <div className="border-b border-white/10 pb-4">
+              <span className="text-[10px] font-mono text-indigo-400 font-bold uppercase">
+                CENTRO DE PROGRESO TÉCNICO · ALPHA VISION METHOD LLC
+              </span>
+              <h2 className="text-xl font-bold font-serif text-white">Estado de la Infraestructura en Tiempo Real</h2>
+              <p className="text-xs text-gray-400 mt-0.5">
+                Claridad absoluta entre lo que le corresponde a Anita y lo que Alpha Vision está ejecutando en backend.
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
-              <Link
-                href="/admin/super"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#D1B77A] text-[#172B21] font-bold text-xs hover:bg-[#c4a96b] transition shadow-lg text-center"
-              >
-                Abrir Super Admin Cockpit
-              </Link>
-              <Link
-                href="/admin/studio"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-black/40 border border-white/20 text-white font-bold text-xs hover:bg-black/60 transition text-center"
-              >
-                Abrir Business Studio (Tu Negocio)
-              </Link>
+            {/* 3 Columns: Mis Pendientes vs Pendientes Alpha Vision vs Terceros */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              {/* Mis Pendientes (Anita) */}
+              <div className="p-5 rounded-2xl bg-[#172B21] border border-[#88C7A4]/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-white flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#88C7A4]" /> Mis Pendientes (Anita)
+                  </h4>
+                  <span className="text-[10px] font-mono text-[#88C7A4] font-bold">1 PENDIENTE</span>
+                </div>
+                <div className="space-y-2">
+                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-white">Confirmar tarifas oficiales</div>
+                      <div className="text-[10px] text-gray-400">Catálogo Cero a Cien ($620k)</div>
+                    </div>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  </div>
+                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-white">Autorizar WhatsApp Business</div>
+                      <div className="text-[10px] text-amber-400">Acceso a Meta Business Manager</div>
+                    </div>
+                    <span className="text-[10px] font-mono text-amber-400">ACCIÓN REQUERIDA</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Pendientes Alpha Vision */}
+              <div className="p-5 rounded-2xl bg-[#172B21] border border-indigo-500/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-white flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-indigo-400" /> Alpha Vision Method
+                  </h4>
+                  <span className="text-[10px] font-mono text-indigo-400 font-bold">ACTIVO</span>
+                </div>
+                <div className="space-y-2">
+                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-white">Supabase Migrations</div>
+                      <div className="text-[10px] text-emerald-400">10 Migraciones / 100+ Tablas</div>
+                    </div>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  </div>
+                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-white">Vitest Automated Suites</div>
+                      <div className="text-[10px] text-emerald-400">53 Pruebas 100% Pasadas</div>
+                    </div>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  </div>
+                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-white">Vercel Edge Deployment</div>
+                      <div className="text-[10px] text-emerald-400">89 Rutas Compiladas</div>
+                    </div>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Pendientes de Terceros */}
+              <div className="p-5 rounded-2xl bg-[#172B21] border border-amber-500/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-white flex items-center gap-1.5">
+                    <CreditCard className="w-4 h-4 text-amber-400" /> Terceros & Pasarelas
+                  </h4>
+                  <span className="text-[10px] font-mono text-amber-400 font-bold">GATE C</span>
+                </div>
+                <div className="space-y-2">
+                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-white">Wompi Merchant KYC</div>
+                      <div className="text-[10px] text-amber-300">En revisión por Bancolombia</div>
+                    </div>
+                    <span className="text-[10px] font-mono text-gray-400">EN COLA</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-white">Meta WhatsApp WABA</div>
+                      <div className="text-[10px] text-amber-300">Aprobación de plantillas HSM</div>
+                    </div>
+                    <span className="text-[10px] font-mono text-gray-400">EN COLA</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* SPACE 5: MI LANZAMIENTO (GO-LIVE & DUAL GATES)       */}
+        {/* ==================================================== */}
+        {currentSpace === "lanzamiento" && (
+          <div className="space-y-6 animate-fadeIn">
+            <div className="border-b border-white/10 pb-4">
+              <span className="text-[10px] font-mono text-[#D1B77A] font-bold uppercase">
+                CENTRO DE LANZAMIENTO Y APROBACIÓN DE COMPUERTAS
+              </span>
+              <h2 className="text-xl md:text-2xl font-bold font-serif text-white">
+                Tu próxima gran aventura comienza aquí.
+              </h2>
+              <p className="text-xs text-gray-400 mt-0.5">
+                Para activar ventas reales con dinero en vivo, se requiere la doble aprobación: Comercial (Anita) y Técnica (Alpha Vision).
+              </p>
+            </div>
+
+            {/* Content Completeness Guardian Audit */}
+            <div className="p-5 rounded-2xl bg-black/40 border border-white/10 space-y-3">
+              <h4 className="text-xs font-bold text-white flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#88C7A4]" /> Content Completeness Guardian
+              </h4>
+              {completenessAudit.issues.length === 0 ? (
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
+                  ¡Excelente! Todos los requisitos obligatorios de contenido de Cero a Cien y Skyfly han sido completados.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {completenessAudit.issues.map((iss, i) => (
+                    <div key={i} className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        {iss.severity === "blocker" ? (
+                          <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                        )}
+                        <span className="text-gray-200">{iss.friendlyMessage}</span>
+                      </div>
+                      <Link href={iss.actionRoute} className="text-[10px] font-mono text-[#D1B77A] hover:underline shrink-0">
+                        Completar
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* DUAL GATES BOX */}
+            <div className="p-6 rounded-3xl bg-[#172B21] border border-[#D1B77A]/40 space-y-6 shadow-2xl">
+              <h3 className="text-sm font-bold font-serif text-white">Compuertas de Lanzamiento a Producción</h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Gate 1: Business Approval Anita */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">Compuerta 1: Aprobación Comercial (Anita)</span>
+                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
+                      businessLaunchApproved ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"
+                    }`}>
+                      {businessLaunchApproved ? "APROBADA" : "PENDIENTE"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-400">
+                    Confirmo que los precios, cursos de Cero a Cien, vuelos de Skyfly y términos comerciales han sido revisados y autorizo su puesta en marcha.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setBusinessLaunchApproved(!businessLaunchApproved)}
+                    className={`w-full py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
+                      businessLaunchApproved
+                        ? "bg-emerald-500 text-black hover:bg-emerald-400"
+                        : "bg-[#D1B77A] text-[#172B21] hover:bg-[#c4a96b]"
+                    }`}
+                  >
+                    {businessLaunchApproved ? "Aprobación Comercial Firmada ✓" : "Firmar Aprobación Comercial"}
+                  </button>
+                </div>
+
+                {/* Gate 2: Alpha Vision Technical Gate */}
+                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">Compuerta 2: Compuerta Técnica (Alpha Vision)</span>
+                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
+                      technicalGateApproved ? "bg-emerald-500/20 text-emerald-300" : "bg-indigo-500/20 text-indigo-300"
+                    }`}>
+                      {technicalGateApproved ? "CERTIFICADA" : "VERIFICADA PARA STAGING"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-400">
+                    53 pruebas pasadas, 89 rutas estables, RLS activo y protección de datos de salud en vigor.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTechnicalGateApproved(!technicalGateApproved)}
+                    className="w-full py-2.5 rounded-xl bg-indigo-500 text-white font-bold text-xs hover:bg-indigo-400 transition"
+                  >
+                    {technicalGateApproved ? "Certificación Técnica Lista ✓" : "Certificar Compuerta Técnica"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Status Banner */}
+              <div className={`p-4 rounded-2xl border flex items-center justify-between ${
+                dualGates.canGoLive
+                  ? "bg-emerald-500/20 border-emerald-500 text-emerald-200"
+                  : "bg-black/60 border-white/10 text-gray-300"
+              }`}>
+                <div>
+                  <div className="font-bold text-sm">
+                    {dualGates.canGoLive ? "¡Plataforma Habilitada para Ventas en Producción!" : "Lanzamiento en Modo Preview Controlado"}
+                  </div>
+                  <div className="text-xs text-gray-400 mt-0.5">
+                    {dualGates.canGoLive
+                      ? "Ambas compuertas han sido firmadas. Las transacciones comerciales reales están activadas."
+                      : "La navegación, catálogo y reservas en staging están activas; pasarelas de dinero en vivo en espera de Gate C."}
+                  </div>
+                </div>
+                {dualGates.canGoLive && (
+                  <Sparkles className="w-6 h-6 text-emerald-400 animate-pulse" />
+                )}
+              </div>
             </div>
           </div>
         )}
       </div>
+
+      {/* ==================================================== */}
+      {/* MODAL: ASSISTED IMPORT (SECTION 08)                  */}
+      {/* ==================================================== */}
+      {importModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-[#172B21] border border-white/20 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl animate-scaleUp">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="w-5 h-5 text-[#D1B77A]" />
+                <h3 className="font-serif font-bold text-white text-base">Importar Todo Inteligentemente</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-gray-300">
+              Pega aquí el texto de un folleto, PDF o lista de precios. Nuestro motor estructurará las propuestas para que tú solo tengas que confirmar o corregir antes de guardar en el catálogo.
+            </p>
+
+            <textarea
+              rows={4}
+              value={importText}
+              onChange={(e) => setImportText(e.target.value)}
+              placeholder="Ejemplo:
+Experiencia Cero a Cien: $620.000 COP
+Programa Cero a Cien con moto propia: $2.600.000
+Vuelo Panorámico Skyfly San Félix: $240.000"
+              className="w-full bg-black/50 border border-white/15 rounded-2xl p-3 text-xs text-white focus:outline-none focus:border-[#D1B77A] font-mono"
+            />
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleRunExtract}
+                className="px-4 py-2 bg-[#D1B77A] text-[#172B21] font-bold text-xs rounded-xl hover:bg-[#c4a96b] transition"
+              >
+                Estructurar y Detectar Precios
+              </button>
+            </div>
+
+            {extractedProposals.length > 0 && (
+              <div className="space-y-3 pt-2 border-t border-white/10">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-white">Servicios Detectados ({extractedProposals.length}):</span>
+                  <span className="text-[10px] text-amber-300 font-mono">Requiere Confirmación</span>
+                </div>
+                <div className="max-h-48 overflow-y-auto space-y-2">
+                  {extractedProposals.map((prop, idx) => (
+                    <div key={idx} className="p-2.5 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-semibold text-white">{prop.courseName}</div>
+                        <div className="text-[10px] text-gray-400">{prop.durationHours} horas estimadas</div>
+                      </div>
+                      <div className="font-mono font-bold text-[#88C7A4]">
+                        {formatCop(prop.estimatedPriceCop)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleMergeProposals}
+                  className="w-full py-2.5 bg-emerald-500 text-black font-bold text-xs rounded-xl hover:bg-emerald-400 transition"
+                >
+                  Confirmar e Incorporar al Catálogo Oficial
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* MODAL: COLLABORATIVE DELEGATION (SECTION 20 & 21)    */}
+      {/* ==================================================== */}
+      {delegateModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <form onSubmit={handleCreateDelegation} className="bg-[#172B21] border border-white/20 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl animate-scaleUp">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#88C7A4]" />
+                <h3 className="font-serif font-bold text-white text-base">Delegar Tarea con Acceso Acotado</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDelegateModalOpen(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-gray-300">
+              La persona invitada recibirá un enlace exclusivo y solo podrá ver y editar los módulos que tú le autorices.
+            </p>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-gray-400 mb-1">Nombre Completo</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Dr. Andrés Jurado"
+                  value={delegateName}
+                  onChange={(e) => setDelegateName(e.target.value)}
+                  className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#88C7A4]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-400 mb-1">Correo Electrónico</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="andres@ejemplo.com"
+                  value={delegateEmail}
+                  onChange={(e) => setDelegateEmail(e.target.value)}
+                  className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#88C7A4]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-400 mb-1">Rol Operativo</label>
+                <select
+                  value={delegateRole}
+                  onChange={(e) => setDelegateRole(e.target.value as any)}
+                  className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#88C7A4]"
+                >
+                  <option value="accountant">Contador (Módulos Empresa & Pagos)</option>
+                  <option value="legal_adviser">Asesor Jurídico (Módulo Legal & Pólizas)</option>
+                  <option value="academy_manager">Jefe de Academia (Módulo RIDE & Cursos)</option>
+                  <option value="pilot">Piloto Federado (Módulo FLY & Voladeros)</option>
+                  <option value="designer">Diseñador (Módulo Marcas & Website CMS)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setDelegateModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs text-gray-300 hover:text-white"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-[#88C7A4] text-[#172B21] font-bold text-xs hover:bg-[#78b393] transition flex items-center gap-1.5"
+              >
+                <Send className="w-3.5 h-3.5" /> Enviar Invitación
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
