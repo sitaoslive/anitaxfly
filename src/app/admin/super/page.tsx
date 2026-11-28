@@ -35,6 +35,7 @@ import { formatCop } from "@/lib/domain/types";
 import { LaunchControlMaster } from "@/components/admin/LaunchControlMaster";
 import { MasterFlowVisualizer } from "@/components/admin/MasterFlowVisualizer";
 import { SuperAdminCatalogEditor } from "@/components/admin/SuperAdminCatalogEditor";
+import { BusinessStudioOverview } from "@/components/admin/BusinessStudioOverview";
 
 export default function SuperAdminCommandCenter3Page() {
   const [activeArea, setActiveArea] = useState<string>("overview");
@@ -252,7 +253,8 @@ export default function SuperAdminCommandCenter3Page() {
       <div className="mx-auto max-w-7xl px-6 py-4 border-b border-white/10">
         <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar text-xs font-bold">
           {[
-            { id: "overview", label: "Executive Dashboard", badge: "Live", highlight: true },
+            { id: "business_studio", label: "Business Studio", badge: "Tu Negocio", highlight: true },
+            { id: "overview", label: "Executive Dashboard", badge: "Live" },
             { id: "checklist", label: "Control Maestro (32/32)", badge: "Puerta" },
             { id: "flujo_ecosistema", label: "Flujo Ecosistema (Diagrama)", isVisual: true },
             { id: "inbox", label: "Business Inbox", badge: inboxTasks.length },
@@ -295,7 +297,30 @@ export default function SuperAdminCommandCenter3Page() {
       {/* CONTENIDO PRINCIPAL POR ÁREA */}
       <div className="mx-auto max-w-7xl px-6 py-8">
 
-        {/* 0. EXECUTIVE DASHBOARD (EXACT MATCH TO IMAGE 6) */}
+        {/* 0. UNIVERSAL BUSINESS STUDIO (TU NEGOCIO. TUS REGLAS.) */}
+        {activeArea === "business_studio" && (
+          <div className="space-y-6 animate-fadeIn">
+            <BusinessStudioOverview
+              onSelectModule={(moduleId) => {
+                if (moduleId === "tours_catalogo" || moduleId === "ride_studio" || moduleId === "fly_studio") {
+                  setActiveArea("tours_catalogo");
+                } else if (moduleId === "revenue_studio") {
+                  setActiveArea("finanzas");
+                } else if (moduleId === "mi_equipo" || moduleId === "proveedores") {
+                  setActiveArea("proveedores");
+                } else if (moduleId === "marketing_marcas" || moduleId === "alianzas" || moduleId === "mis_marcas") {
+                  setActiveArea("marketing_marcas");
+                } else if (moduleId === "legal_seguridad") {
+                  setActiveArea("salud_seguridad");
+                } else {
+                  setActiveArea(moduleId);
+                }
+              }}
+            />
+          </div>
+        )}
+
+        {/* 0.1 EXECUTIVE DASHBOARD (EXACT MATCH TO IMAGE 6) */}
         {activeArea === "overview" && (
           <div className="space-y-6 text-xs animate-fadeIn max-w-3xl mx-auto">
             {/* Header Box Verde Forest */}
