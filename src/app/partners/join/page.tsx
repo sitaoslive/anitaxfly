@@ -28,13 +28,14 @@ import { formatCop } from "@/lib/domain/types";
 import {
   PartnerRole,
   OperatingStructure,
+  PARTNER_JOURNEYS,
   recommendPartnerPlan,
   generateDirectBookingTools,
 } from "@/lib/domain/partner-engine";
 
 export default function PartnerJoinPage() {
   const [selectedRole, setSelectedRole] = useState<PartnerRole | null>(null);
-  const [step, setStep] = useState<"discovery" | "quickstart" | "calculator" | "direct_tools" | "success">("discovery");
+  const [step, setStep] = useState<"discovery" | "journey" | "quickstart" | "calculator" | "direct_tools" | "success">("discovery");
 
   // Quickstart Form State
   const [fullName, setFullName] = useState("");
@@ -109,7 +110,7 @@ export default function PartnerJoinPage() {
 
   const handleSelectRole = (roleId: PartnerRole) => {
     setSelectedRole(roleId);
-    setStep("quickstart");
+    setStep("journey");
   };
 
   const handleQuickstartSubmit = (e: React.FormEvent) => {
@@ -238,6 +239,99 @@ export default function PartnerJoinPage() {
                 </p>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* STEP 1.5: ROLE-SPECIFIC DESTINATION JOURNEY (SEC 05) */}
+        {/* ==================================================== */}
+        {step === "journey" && selectedRole && (
+          <div className="bg-[#172B21] border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 animate-fadeIn">
+            {(() => {
+              const journey =
+                PARTNER_JOURNEYS[selectedRole] ||
+                PARTNER_JOURNEYS.pilot;
+
+              return (
+                <>
+                  <div className="border-b border-white/10 pb-4">
+                    <button
+                      type="button"
+                      onClick={() => setStep("discovery")}
+                      className="text-xs text-gray-400 hover:text-white flex items-center gap-1 mb-2"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" /> Elegir otro rol
+                    </button>
+                    <span className="text-[10px] font-mono text-[#D1B77A] font-bold uppercase tracking-wider">
+                      RUTA DE INCORPORACIÓN PERSONALIZADA
+                    </span>
+                    <h2 className="text-2xl font-bold font-serif text-white mt-1">
+                      {journey.roleTitle}
+                    </h2>
+                    <p className="text-xs text-gray-300 mt-0.5">
+                      {journey.subtitle}
+                    </p>
+                  </div>
+
+                  {/* Destination Overview Box */}
+                  <div className="rounded-2xl bg-[#20392C] border border-[#D1B77A]/20 p-5 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#D1B77A] uppercase font-mono">
+                      <Sparkles className="w-4 h-4" /> Destino Final de tu Negocio
+                    </div>
+                    <div className="text-base font-bold text-white">
+                      {journey.destinationTitle}
+                    </div>
+                    <p className="text-xs text-gray-300">
+                      Ruta del portal: <code className="text-[#88C7A4] font-mono">{journey.destinationPage}</code>
+                    </p>
+                  </div>
+
+                  {/* Revenue Streams Box */}
+                  <div className="bg-[#111F18] border border-white/5 rounded-2xl p-5 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-bold text-white uppercase tracking-wider">
+                      <DollarSign className="w-4 h-4 text-[#88C7A4]" /> Fuentes de Ingresos Habilitadas
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {journey.revenueStreams.map((rev, idx) => (
+                        <div key={idx} className="flex items-center gap-2 text-gray-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#88C7A4] shrink-0" />
+                          <span>{rev}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Sequential Steps Pipeline */}
+                  <div className="space-y-3">
+                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider font-mono">
+                      Tus {journey.steps.length} Pasos Hacia la Activación
+                    </div>
+                    <div className="divide-y divide-white/5 bg-[#111F18] border border-white/5 rounded-2xl p-4">
+                      {journey.steps.map((st, idx) => (
+                        <div key={st.id} className="py-2.5 flex items-start gap-3">
+                          <div className="w-6 h-6 rounded-full bg-[#20392C] border border-[#D1B77A]/30 text-[#D1B77A] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 font-mono">
+                            {idx + 1}
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold text-white">{st.title}</div>
+                            <div className="text-[11px] text-gray-400">{st.description}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Advance Button */}
+                  <button
+                    onClick={() => setStep("quickstart")}
+                    className="w-full py-4 rounded-2xl bg-[#D1B77A] hover:bg-[#c4a96b] text-[#172B21] font-bold text-sm shadow-xl transition flex items-center justify-center gap-2"
+                  >
+                    Comenzar mi negocio digital como {journey.roleTitle}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </>
+              );
+            })()}
           </div>
         )}
 

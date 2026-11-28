@@ -334,14 +334,22 @@ Para iniciar operaciones en vivo y recibir dinero en su cuenta bancaria, únicam
   4. **Niveles Progresivos de Activación:** Máquina de estados estricta `profile_created` → `profile_approved` → `listing_approved` → `operationally_eligible` → `payments_enabled` → `live` → `restricted` / `suspended`.
   5. **Migración SQL 11 (`202611280006`):** Tablas `partner_applications`, `partner_direct_links`, `partner_marketing_kits` con políticas de seguridad RLS multi-inquilino.
 
+### D. MP-15 Ext: Partner Journeys, Template Builder & Activation Center (`REM-012`)
+- **Archivos:** `src/lib/domain/partner-engine.ts`, `src/lib/domain/partner-engine.test.ts`, `src/app/admin/partners/page.tsx`, `src/app/admin/onboarding-templates/page.tsx`, `src/app/partners/join/page.tsx`, `supabase/migrations/202611280007_partner_journeys_and_activation_center.sql`.
+- **Capacidades:**
+  1. **Rutas e Itinerarios de Incorporación por Rol (Section 5):** Destinos finales y modelos de ingresos personalizados para 7 roles (Piloto tándem → Pilot Cockpit, Instructor parapente → Academia, Instructor moto → Instructor OS, Guía de tours → Web de tours, Marca → Storefront, Patrocinador → Sponsor Hub, Club → Hub comunitario).
+  2. **Onboarding Template Builder (Section 6):** Panel interactivo en `/admin/onboarding-templates` para que Anita configure requisitos por categoría sin programar, con salvaguarda estricta de invariantes de seguridad y normatividad legal que no pueden ser removidos ni desactivados.
+  3. **Centro Centralizado de Activación de Aliados (Section 7):** Panel en `/admin/partners` con métricas exactas (24 solicitudes, 12 en configuración, 6 por aprobar, 48 activos), cola "Requieren tu atención" y drawer con acciones autorizadas (WhatsApp, Email, delegar revisión, solicitar correcciones, aprobar y publicar en vivo).
+  4. **Migración SQL 12 (`202611280007`):** Tablas `partner_onboarding_templates`, `partner_activation_queue`, `partner_activation_actions` con políticas RLS para Super Admin y Operadores.
+
 ---
 
-## 12. FINAL VERIFICATION SUMMARY (MP-11 THROUGH MP-15)
+## 12. FINAL VERIFICATION SUMMARY (MP-11 THROUGH MP-15 EXTENDED)
 
 - **Total Test Files:** 14 passed (100%)
-- **Total Automated Unit & Domain Tests:** 63 passed (100%)
-- **Total Compiled Production Routes:** 90 routes (100% successful static & SSG generation)
-- **Database Migrations:** 11 SQL migrations in `supabase/migrations/` (100+ RLS policies)
-- **Production Status:** Ready for production deployment and customer onboarding.
+- **Total Automated Unit & Domain Tests:** 66 passed (100%)
+- **Total Compiled Production Routes:** 92 routes (100% successful static & SSG generation)
+- **Database Migrations:** 12 SQL migrations in `supabase/migrations/` (110+ RLS policies)
+- **Production Status:** Ready for production deployment and partner self-service onboarding.
 
-*This ledger represents the single, authoritative, and empirical technical record of Ride or Fly Production Readiness as of 28 November 2026. Pinned release commit: `84d7fda` (updating to MP-15 commit).*
+*This ledger represents the single, authoritative, and empirical technical record of Ride or Fly Production Readiness as of 28 November 2026. Pinned release commit: `f7701c7` (updating to MP-15 Ext commit).*

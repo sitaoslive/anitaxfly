@@ -4,6 +4,10 @@ import {
   generateDirectBookingTools,
   evaluatePartnerActivationLevel,
   ActivationRequirementsCheck,
+  PARTNER_JOURNEYS,
+  BASE_ONBOARDING_MODULES,
+  validateTemplateModifications,
+  dispatchPartnerAction,
 } from "./partner-engine";
 
 describe("Universal Partner Launch Studio Engine (Master Prompt 15)", () => {
@@ -101,5 +105,64 @@ describe("Universal Partner Launch Studio Engine (Master Prompt 15)", () => {
       hasPaymentConnected: true,
     };
     expect(evaluatePartnerActivationLevel(check4)).toBe("live");
+  });
+
+  it("defines comprehensive destination journeys and revenue models for all 7 roles (Section 5)", () => {
+    const roles = ["pilot", "paragliding_instructor", "motorcycle_instructor", "tour_guide", "brand", "sponsor", "club"];
+
+    for (const r of roles) {
+      const journey = PARTNER_JOURNEYS[r];
+      expect(journey).toBeDefined();
+      expect(journey.steps.length).toBeGreaterThanOrEqual(8);
+      expect(journey.destinationPage).toBeDefined();
+      expect(journey.revenueStreams.length).toBeGreaterThanOrEqual(3);
+    }
+
+    // Specific assertions
+    expect(PARTNER_JOURNEYS.pilot.destinationPage).toContain("/providers/[slug]");
+    expect(PARTNER_JOURNEYS.pilot.revenueStreams).toContain("Fotografía y video GoPro / 360");
+    expect(PARTNER_JOURNEYS.tour_guide.destinationPage).toBe("/tours/[slug]");
+    expect(PARTNER_JOURNEYS.brand.destinationPage).toBe("/brand/dashboard");
+  });
+
+  it("blocks tampering with protected legal and safety onboarding requirements (Section 6)", () => {
+    // 1. Valid base modules
+    const valid = validateTemplateModifications(BASE_ONBOARDING_MODULES);
+    expect(valid.isValid).toBe(true);
+    expect(valid.violations.length).toBe(0);
+
+    // 2. Attempting to remove qualifications (mandatory safety)
+    const tamperedRemoved = BASE_ONBOARDING_MODULES.filter((m) => m.id !== "qualifications");
+    const resRemoved = validateTemplateModifications(tamperedRemoved);
+    expect(resRemoved.isValid).toBe(false);
+    expect(resRemoved.violations[0]).toContain("Cualificaciones & Licencias oficiales");
+
+    // 3. Attempting to make insurance optional
+    const tamperedOptional = BASE_ONBOARDING_MODULES.map((m) =>
+      m.id === "insurance" ? { ...m, isRequired: false } : m
+    );
+    const resOptional = validateTemplateModifications(tamperedOptional);
+    expect(resOptional.isValid).toBe(false);
+    expect(resOptional.violations[0]).toContain("Pólizas de seguro & SOAT / Asistencia");
+  });
+
+  it("dispatches partner activation actions with clear audit trail (Section 7)", () => {
+    const reminder = dispatchPartnerAction("part-01", "send_reminder", { channel: "whatsapp" });
+    expect(reminder.success).toBe(true);
+    expect(reminder.action).toBe("reminder_sent");
+    expect(reminder.message).toContain("whatsapp");
+
+    const delegate = dispatchPartnerAction("part-02", "delegate_review", { reviewerEmail: "legal@rideorfly.co" });
+    expect(delegate.success).toBe(true);
+    expect(delegate.action).toBe("review_delegated");
+    expect(delegate.message).toContain("legal@rideorfly.co");
+
+    const approve = dispatchPartnerAction("part-03", "approve_requirement", { requirementKey: "Póliza SOAT" });
+    expect(approve.success).toBe(true);
+    expect(approve.action).toBe("requirement_approved");
+
+    const activate = dispatchPartnerAction("part-04", "activate_partner");
+    expect(activate.success).toBe(true);
+    expect(activate.action).toBe("partner_activated");
   });
 });
