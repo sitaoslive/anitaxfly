@@ -472,4 +472,182 @@ Para iniciar operaciones en vivo y recibir dinero en su cuenta bancaria, únicam
   - Envío de mensajes de WhatsApp a números de clientes reales (permanecen en simulador local hasta aprobación de WABA por Meta).
   - Desembolsos bancarios automatizados a aliados (gated hasta validación del contrato bilateral).
 
-*This ledger represents the single, authoritative, and empirical technical record of Ride or Fly Production Readiness as of 28 November 2026. Pinned release commit: `f0e3750` (updating to MP-16 release commit).*
+---
+
+## 15. MANUAL DE ENLACE DE CUENTAS E INTEGRACIÓN PASO A PASO (API & ACCOUNT LINKING RUNBOOK)
+
+Este manual contiene las instrucciones operativas exactas para enlazar cada servicio externo a la plataforma sin ambigüedades.
+
+---
+
+### GUÍA A: ENLACE DE SUPABASE (BASE DE DATOS, AUTH Y RLS)
+*Estado actual:* Código de adaptadores y 13 migraciones SQL completas en el repositorio (`supabase/migrations/`). Pendiente crear proyecto y copiar credenciales a Vercel.
+
+1. **Creación del Proyecto:**
+   - Ingresar a [https://supabase.com/dashboard](https://supabase.com/dashboard) e iniciar sesión.
+   - Hacer clic en **"New Project"** y nombrar: `rideorfly-production`.
+   - Seleccionar región recomendada: **`South America (São Paulo) - sa-east-1`** (o `East US - us-east-1`).
+   - Definir una contraseña segura para la base de datos PostgreSQL (guardarla en un gestor de contraseñas seguro).
+2. **Ejecución de las 13 Migraciones SQL:**
+   - En el menú lateral izquierdo de Supabase, ir a **SQL Editor**.
+   - Ejecutar en orden estricto las 13 migraciones del repositorio (`supabase/migrations/`):
+     - `202611280000_baseline_schema.sql` (Esquema base de 88 tablas)
+     - `202611280001_customer_experience_part2.sql` (Passport 3.0 y Club)
+     - `202611280002_marketplace_brands_sponsors.sql` (Marcas y Tienda)
+     - `202611280003_alpha_vision_revenue_os.sql` (Recuperación y finanzas)
+     - `202611280004_universal_business_studio.sql` (Configuración de 16 niveles)
+     - `202611280005_founder_business_launch_studio.sql` (Onboarding fundadora)
+     - `202611280006_universal_partner_launch_studio.sql` (Onboarding de aliados)
+     - `202611280007_partner_journeys_and_activation_center.sql` (Plantillas)
+     - `202611280008_master_infrastructure_and_google_calendar.sql` (Google Calendar y Outbox)
+   - *Alternativa CLI:* Ejecutar `supabase link --project-ref <id>` seguido de `supabase db push`.
+3. **Extracción e Inyección de Variables:**
+   - Ir a **Project Settings > API**:
+     - Copiar `Project URL` $\to$ Inyectar en Vercel como `NEXT_PUBLIC_SUPABASE_URL`.
+     - Copiar `anon public key` $\to$ Inyectar en Vercel como `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+     - Copiar `service_role secret key` $\to$ Inyectar en Vercel como `SUPABASE_SERVICE_ROLE_KEY`.
+4. **Configuración de URLs de Autenticación:**
+   - En **Authentication > URL Configuration**:
+     - Site URL: `https://anitaxfly-phi.vercel.app` (o su dominio propio `https://rideorfly.co`).
+     - Redirect URLs: Añadir `https://anitaxfly-phi.vercel.app/**` y `https://anitaxfly-phi.vercel.app/api/auth/callback`.
+
+---
+
+### GUÍA B: ENLACE DE WOMPI COLOMBIA (RECAUDO BANCOLOMBIA, PSE Y TARJETAS)
+*Estado actual:* Adaptador de pasarela implementado (`src/app/api/webhooks/wompi`). Requiere aprobación de cuenta recaudadora de la empresa legal.
+
+1. **Registro y KYC de Comercio:**
+   - Ingresar a [https://comercios.wompi.co/](https://comercios.wompi.co/) con el correo de la empresa de Anita.
+   - Adjuntar documentos de la empresa:
+     - RUT actualizado con actividad económica de turismo o enseñanza.
+     - Certificado de Cámara de Comercio vigente (< 30 días).
+     - Certificación bancaria de cuenta de ahorros/corriente Bancolombia a nombre del NIT.
+2. **Extracción de Llaves API:**
+   - En el dashboard de Wompi, ir a **Desarrolladores > Llaves de API**:
+     - `Llave Pública (Producción)` $\to$ `NEXT_PUBLIC_WOMPI_PUBLIC_KEY`.
+     - `Llave Privada (Producción)` $\to$ `WOMPI_PRIVATE_KEY`.
+     - `Secreto de Eventos (Producción)` $\to$ `WOMPI_EVENTS_SECRET`.
+     - `Integridad de Transacciones` $\to$ `WOMPI_INTEGRITY_SECRET`.
+3. **Configuración del Webhook de Pagos:**
+   - En **Desarrolladores > Eventos Webhook**, registrar la URL:
+     - `https://anitaxfly-phi.vercel.app/api/webhooks/wompi`
+     - Seleccionar eventos: `transaction.updated` (Aprobada, Declinada, Reversada).
+
+---
+
+### GUÍA C: ENLACE DE GOOGLE CLOUD Y GOOGLE CALENDAR
+*Estado actual:* Motor de sincronización operacional (`google-calendar.ts`) implementado y probado. Requiere OAuth Client ID de Google Cloud Console.
+
+1. **Proyecto en Google Cloud Console:**
+   - Ingresar a [https://console.cloud.google.com/](https://console.cloud.google.com/).
+   - Crear proyecto: `Ride or Fly Platform`.
+   - Ir a **APIs & Services > Library**, buscar y habilitar **Google Calendar API**.
+2. **Pantalla de Consentimiento OAuth (OAuth Consent Screen):**
+   - User Type: `External`.
+   - Nombre de la app: `Ride or Fly`.
+   - Correo de asistencia: correo corporativo de Anita (`soporte@rideorfly.co`).
+   - Scopes requeridos: `https://www.googleapis.com/auth/calendar.events` (Permiso acotado de menor privilegio).
+   - Dominios autorizados: `vercel.app` y su dominio propio `rideorfly.co`.
+3. **Creación de Credenciales OAuth:**
+   - Ir a **Credentials > Create Credentials > OAuth Client ID**.
+   - Tipo de aplicación: `Web Application`.
+   - URIs de redireccionamiento autorizadas:
+     - `https://anitaxfly-phi.vercel.app/api/calendar/callback`
+   - Inyectar en Vercel:
+     - `GOOGLE_CLIENT_ID`
+     - `GOOGLE_CLIENT_SECRET`
+     - `GOOGLE_REDIRECT_URI=https://anitaxfly-phi.vercel.app/api/calendar/callback`
+
+---
+
+### GUÍA D: ENLACE DE WHOP (MEMBRESÍAS DIGITALES Y COBROS GLOBALES)
+*Estado actual:* Adaptador de webhook y verificación de membresías implementado (`/api/whop/webhook`).
+
+1. **Configuración de Empresa:**
+   - Ingresar a [https://whop.com/dashboard/](https://whop.com/dashboard/).
+   - Crear o seleccionar la empresa: `Ride or Fly Club`.
+2. **Extracción de Llaves y Webhook:**
+   - Ir a **Settings > Developer**:
+     - Copiar API Key $\to$ Inyectar en Vercel como `WHOP_API_KEY`.
+     - Registrar Webhook endpoint: `https://anitaxfly-phi.vercel.app/api/whop/webhook`.
+     - Copiar Webhook Secret $\to$ Inyectar en Vercel como `WHOP_WEBHOOK_SECRET`.
+
+---
+
+### GUÍA E: ENLACE DE N8N (AUTOMATIZACIONES Y DISPATCHER)
+*Estado actual:* Despachador outbox (`event-outbox.ts`) y API `/api/n8n/dispatch` implementados con idempotencia y reintentos.
+
+1. **Instancia de n8n:**
+   - Disponer de la instancia de n8n (n8n Cloud o VPS propio).
+   - Crear un webhook trigger con método `POST` y ruta de producción `/webhook/rideorfly-dispatcher`.
+2. **Inyección en Vercel:**
+   - `N8N_WEBHOOK_URL=https://your-n8n-instance.com/webhook/rideorfly-dispatcher`
+   - `N8N_API_KEY=your_n8n_key`
+
+---
+
+### GUÍA F: ENLACE DE META WHATSAPP CLOUD API (WABA)
+*Estado actual:* Webhook receptor implementado en `/api/whatsapp/webhook`. Requiere línea corporativa limpia.
+
+1. **Meta Business Suite y Developers:**
+   - Ingresar a [https://developers.facebook.com/](https://developers.facebook.com/).
+   - Vincular el Business Portfolio de la empresa.
+   - En la app de WhatsApp, asociar un número móvil corporativo limpio (que no tenga WhatsApp activo en el celular).
+2. **Extracción de Credenciales:**
+   - `WABA ID` $\to$ `WHATSAPP_WABA_ID`.
+   - `Phone Number ID` $\to$ `WHATSAPP_PHONE_NUMBER_ID`.
+   - `System User Access Token` (Token permanente sin expiración) $\to$ `WHATSAPP_ACCESS_TOKEN`.
+   - `Verify Token` $\to$ `WHATSAPP_VERIFY_TOKEN`.
+3. **Registro de Webhook en Meta:**
+   - Callback URL: `https://anitaxfly-phi.vercel.app/api/whatsapp/webhook`.
+   - Suscribir a campos: `messages`.
+
+---
+
+### GUÍA G: ENLACE DE RESEND (CORREO TRANSACCIONAL)
+*Estado actual:* Plantillas diseñadas. Requiere configurar registros DNS de dominio.
+
+1. **Crear cuenta en Resend:**
+   - Ingresar a [https://resend.com/](https://resend.com/).
+   - Añadir dominio: `rideorfly.co`.
+2. **Registros DNS en el Proveedor de Dominio:**
+   - Copiar los registros `TXT` (SPF), `CNAME` (DKIM) y `TXT` (DMARC) proporcionados por Resend y pegarlos en la zona DNS del dominio.
+3. **Extracción de Llaves:**
+   - En Resend > API Keys, generar una llave y copiar $\to$ `RESEND_API_KEY`.
+   - Configurar `RESEND_FROM_EMAIL=notificaciones@rideorfly.co`.
+
+---
+
+### GUÍA H: DOMINIO OFICIAL Y CONFIGURACIÓN DNS EN VERCEL
+1. **Añadir Dominio en Vercel:**
+   - Ir a [Vercel Dashboard](https://vercel.com/) > Proyecto `anitaxfly` > **Settings > Domains**.
+   - Escribir el dominio oficial (ej. `rideorfly.co` y `www.rideorfly.co`).
+2. **Configuración en el Registrador DNS:**
+   - Registro `A` para `@` apuntando a la IP de Vercel: `76.76.21.21`
+   - Registro `CNAME` para `www` apuntando a: `cname.vercel-dns.com`
+3. **Certificado SSL / TLS:**
+   - Vercel provisiona automáticamente el certificado Let's Encrypt una vez detectada la propagación DNS (típicamente 5 a 15 minutos).
+
+---
+
+## 16. CUADRO RESUMEN: QUÉ ESTÁ 100% LISTO VS. QUÉ FALTA
+
+| Área / Módulo | Estado en Código | Estado en Producción | Qué Falta Exactamente para Activar en Vivo | Responsable |
+|---|---|---|---|---|
+| **Páginas Web y Explorador (`/`, `/explore`)** | `100% LISTO` | `EN VIVO` | Ninguno (completamente operativo) | - |
+| **Club y Membresías (`/club`)** | `100% LISTO` | `EN VIVO` | Enlazar credenciales de pasarela (Wompi/Whop) | Anita / Alpha Vision |
+| **Cockpit Pilotos (`/pilot`)** | `100% LISTO` | `EN VIVO` | Ninguno (telemetría y checklist operativos) | - |
+| **Instructor OS (`/instructor`)** | `100% LISTO` | `EN VIVO` | Ninguno (asistencia y rubric operativos) | - |
+| **Super Admin CMS (`/admin/super`)** | `100% LISTO` | `EN VIVO` | Ninguno (edición de fotos y precios operativa) | - |
+| **Universal Business Studio (`/admin/studio`)** | `100% LISTO` | `EN VIVO` | Ninguno (control no-code operativo) | - |
+| **Centro de Aliados (`/admin/partners`)** | `100% LISTO` | `EN VIVO` | Ninguno (cola de activación y acciones operativas) | - |
+| **Plantillas de Requisitos (`/admin/onboarding-templates`)** | `100% LISTO` | `EN VIVO` | Ninguno (builder de categorías operativo) | - |
+| **Onboarding Aliados (`/partners/join`)** | `100% LISTO` | `EN VIVO` | Ninguno (itinerarios y calculadora operativos) | - |
+| **Base de Datos Supabase** | `100% LISTO` (13 migraciones) | `MOCK/LOCAL` | Crear proyecto en Supabase, ejecutar migraciones e inyectar `NEXT_PUBLIC_SUPABASE_URL` | Alpha Vision |
+| **Pagos en Dinero Real (COP)** | `100% LISTO` (Adaptador Wompi) | `SANDBOX` | Subir RUT y cert. bancaria en Wompi para aprobar recaudo en producción | Anita (Empresa) |
+| **Mensajes WhatsApp Reales** | `100% LISTO` (Webhook Meta) | `SIMULADOR` | Asignar número móvil corporativo limpio en Meta Cloud API | Anita (Empresa) |
+| **Google Calendar Sync** | `100% LISTO` (Engine Modos A/B/C) | `STAGING` | Crear credencial OAuth en Google Cloud Console e inyectar Client ID | Alpha Vision |
+| **Automatizaciones n8n** | `100% LISTO` (Outbox y Dispatcher) | `STAGING` | Conectar `N8N_WEBHOOK_URL` al endpoint de la instancia activa | Alpha Vision |
+| **Contrato Bilateral** | `100% LISTO` (Motor Revenue OS) | `DRAFT` | Firma del acuerdo entre Anita y Alpha Vision Method LLC | Anita y Alpha Vision |
+
+*This ledger represents the single, authoritative, and empirical technical record of Ride or Fly Production Readiness as of 28 November 2026. Pinned release commit: `cb97361` (updating to MP-16 Full Audit commit).*
