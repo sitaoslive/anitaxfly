@@ -43,6 +43,8 @@ export default function CommercialShopPage() {
   useEffect(() => {
     const localProds = readClientMirror<LiveBrandProduct[]>(STORAGE_KEYS.products, INITIAL_LIVE_PRODUCTS);
     setProducts(localProds);
+    const savedCart = readClientMirror<CartItem[]>(STORAGE_KEYS.cart, []);
+    setCart(savedCart);
 
     fetch("/api/products")
       .then((res) => res.json())
@@ -55,6 +57,14 @@ export default function CommercialShopPage() {
       })
       .catch(() => {});
   }, []);
+
+  const syncCart = (updater: (prev: CartItem[]) => CartItem[]) => {
+    setCart((prev) => {
+      const next = updater(prev);
+      writeClientMirror(STORAGE_KEYS.cart, next);
+      return next;
+    });
+  };
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -71,7 +81,7 @@ export default function CommercialShopPage() {
   }, [products, selectedCategory, search]);
 
   const addToCart = (product: LiveBrandProduct) => {
-    setCart((prev) => {
+    syncCart((prev) => {
       const exists = prev.find((c) => c.product.id === product.id);
       if (exists) {
         return prev.map((c) => (c.product.id === product.id ? { ...c, qty: c.qty + 1 } : c));
@@ -83,7 +93,7 @@ export default function CommercialShopPage() {
   };
 
   const updateCartQty = (productId: string, delta: number) => {
-    setCart((prev) =>
+    syncCart((prev) =>
       prev
         .map((c) => (c.product.id === productId ? { ...c, qty: c.qty + delta } : c))
         .filter((c) => c.qty > 0)
@@ -287,7 +297,7 @@ export default function CommercialShopPage() {
                 <span className="font-mono text-[#F2C894]">{formatCop(cartTotal)}</span>
               </div>
               <Link
-                href="/checkout"
+                href="/checkout?mode=shop"
                 className="w-full rounded-full bg-[#F2C894] py-3 font-extrabold text-[#0a1116] hover:bg-white transition flex items-center justify-center gap-2"
               >
                 Ir a Checkout Wompi <ArrowRight className="w-4 h-4" />

@@ -31,6 +31,7 @@ import {
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { formatCop } from "@/lib/domain/types";
 import { OperatorListingManager } from "@/components/ops/OperatorListingManager";
+import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
 
 export default function PilotOSCockpitPage() {
   // Turn Queue State
@@ -529,8 +530,9 @@ export default function PilotOSCockpitPage() {
           </div>
         </div>
 
-        {/* GESTIÓN DE PAQUETES Y SERVICIOS DE VUELO DEL PILOTO */}
-        <div className="mt-8">
+        {/* ROSTER DE VUELOS EN VIVO DESDE /CHECKOUT + GESTIÓN DE PAQUETES */}
+        <div className="mt-8 space-y-8">
+          <LiveBookingsDispatchPanel role="pilot" />
           <OperatorListingManager mode="pilot" ownerName="Capitán Julián Osorio" />
         </div>
       </main>

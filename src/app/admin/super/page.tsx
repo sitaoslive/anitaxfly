@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -42,9 +42,13 @@ import { LaunchControlMaster } from "@/components/admin/LaunchControlMaster";
 import { MasterFlowVisualizer } from "@/components/admin/MasterFlowVisualizer";
 import { SuperAdminCatalogEditor } from "@/components/admin/SuperAdminCatalogEditor";
 import { BusinessStudioOverview } from "@/components/admin/BusinessStudioOverview";
+import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
 import {
+  INITIAL_LIVE_SPONSORSHIPS,
+  LiveSponsorshipDeal,
   PartnerInviteRecord,
   STORAGE_KEYS,
+  mergeById,
   readClientMirror,
   writeClientMirror,
 } from "@/lib/data/live-platform-store";
@@ -94,6 +98,38 @@ export default function SuperAdminCommandCenter3Page() {
   const [inviteeContact, setInviteeContact] = useState("");
   const [inviteSuccess, setInviteSuccess] = useState(false);
   const [generatedInviteUrl, setGeneratedInviteUrl] = useState<string>("");
+  const [liveSponsorships, setLiveSponsorships] = useState<LiveSponsorshipDeal[]>(INITIAL_LIVE_SPONSORSHIPS);
+
+  useEffect(() => {
+    const localDeals = readClientMirror<LiveSponsorshipDeal[]>(STORAGE_KEYS.sponsorships, INITIAL_LIVE_SPONSORSHIPS);
+    setLiveSponsorships(localDeals);
+    fetch("/api/sponsorships")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.deals)) {
+          const merged = mergeById(d.deals, localDeals);
+          setLiveSponsorships(merged);
+          writeClientMirror(STORAGE_KEYS.sponsorships, merged);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleToggleSponsorshipStatus = async (deal: LiveSponsorshipDeal, nextStatus: LiveSponsorshipDeal["status"]) => {
+    const updated = liveSponsorships.map((d) => (d.id === deal.id ? { ...d, status: nextStatus } : d));
+    setLiveSponsorships(updated);
+    writeClientMirror(STORAGE_KEYS.sponsorships, updated);
+    await fetch("/api/sponsorships", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: deal.id, status: nextStatus }),
+    }).catch(() => {});
+    showToast(
+      nextStatus === "active"
+        ? `Patrocinio "${deal.sponsorBrandName}" activado en vivo para "${deal.targetTitle}".`
+        : `Patrocinio "${deal.sponsorBrandName}" actualizado.`
+    );
+  };
 
   const [featureFlags, setFeatureFlags] = useState([
     { id: "ff-mv", name: "Motor Multi-Vendor Ride or Fly", enabled: true, desc: "Habilita registros y ventas de pilotos, academias y operadores terceros" },
@@ -605,6 +641,8 @@ export default function SuperAdminCommandCenter3Page() {
                 </div>
               </div>
             </div>
+            {/* LIVE BOOKINGS & ORDERS MONITOR */}
+            <LiveBookingsDispatchPanel role="super_admin" />
           </div>
         )}
 
@@ -820,47 +858,70 @@ export default function SuperAdminCommandCenter3Page() {
           </div>
         )}
 
-        {/* 7. MARCAS & BANNERS */}
+        {/* 7. MARCAS & BANNERS + APROBACIÓN DE PATROCINIOS EN VIVO */}
         {activeArea === "marketing_marcas" && (
           <div className="space-y-6 text-xs">
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-3">
               <div>
-                <h2 className="text-xl font-bold font-serif">Marcas, Patrocinios & Banners Dinámicos</h2>
-                <p className="text-gray-400">Gestión de campañas publicitarias para los universos RIDE y FLY.</p>
+                <h2 className="text-xl font-bold font-serif">Marcas, Patrocinios por Experiencia &amp; Banners</h2>
+                <p className="text-gray-400">Aprueba patrocinios para Tours, Clases de Moto o Vuelos; los sellos aparecen en vivo en /tours y /explore.</p>
               </div>
-              <Link
-                href="/admin/super/promociones"
-                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold"
-              >
-                Abrir Gestor de Promociones
-              </Link>
+              <div className="flex gap-2">
+                <Link
+                  href="/sponsorships"
+                  className="px-4 py-2 rounded-full border border-white/20 bg-white/5 text-white font-bold hover:bg-white/10"
+                >
+                  Sponsorship Marketplace
+                </Link>
+                <Link
+                  href="/brand/dashboard"
+                  className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-extrabold hover:bg-white"
+                >
+                  Abrir Brand OS
+                </Link>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-2">
-                <span className="text-[10px] text-gray-400 font-mono">UNIVERSO RIDE</span>
-                <h3 className="font-bold text-sm text-white">Royal Enfield Colombia</h3>
-                <p className="text-gray-400 text-[11px]">Campaña: Himalayan 450 Test Ride Days</p>
-                <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-bold">
-                  ACTIVA (8,420 impresiones)
-                </span>
-              </div>
-              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-2">
-                <span className="text-[10px] text-gray-400 font-mono">UNIVERSO FLY</span>
-                <h3 className="font-bold text-sm text-white">Ozone Paragliders</h3>
-                <p className="text-gray-400 text-[11px]">Campaña: Nuevas velas biplaza FAI</p>
-                <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-bold">
-                  ACTIVA (5,130 impresiones)
-                </span>
-              </div>
-              <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-2">
-                <span className="text-[10px] text-gray-400 font-mono">ECOSISTEMA</span>
-                <h3 className="font-bold text-sm text-white">Insta360 Colombia</h3>
-                <p className="text-gray-400 text-[11px]">Sponsor Oficial de Cápsulas de Vuelo</p>
-                <span className="inline-block px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 text-[9px] font-bold">
-                  PATROCINIO ANUAL
-                </span>
-              </div>
+              {liveSponsorships.map((deal) => (
+                <div key={deal.id} className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-3 flex flex-col justify-between">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] text-[#60BEDA] font-mono font-bold uppercase">{deal.targetType}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${
+                        deal.status === "active"
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "bg-amber-500/20 text-amber-300"
+                      }`}>
+                        {deal.status === "active" ? "ACTIVO EN WEB" : "POR APROBAR"}
+                      </span>
+                    </div>
+                    <h3 className="font-bold text-sm text-white">{deal.sponsorBrandName}</h3>
+                    <p className="text-gray-300 text-[11px]">{deal.targetTitle}</p>
+                    <p className="text-emerald-300 text-[11px]">🏆 {deal.badgeText}</p>
+                    <p className="font-mono text-[#F2C894] font-bold">{formatCop(deal.budgetCop)}</p>
+                  </div>
+                  <div className="pt-2 border-t border-white/10 flex gap-2">
+                    {deal.status !== "active" ? (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSponsorshipStatus(deal, "active")}
+                        className="flex-1 rounded-full bg-emerald-500 py-2 font-extrabold text-[#0a1116] hover:bg-emerald-400"
+                      >
+                        ✓ Aprobar y Activar
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSponsorshipStatus(deal, "proposed")}
+                        className="flex-1 rounded-full border border-white/15 bg-white/5 py-2 font-bold text-gray-300 hover:bg-white/10"
+                      >
+                        Pausar Sello
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}

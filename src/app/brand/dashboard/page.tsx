@@ -18,6 +18,7 @@ import {
   Package,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
+import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
 import { DEMO_BRANDS } from "@/lib/domain/commercial-ecosystem";
 import { EXPERIENCES_CATALOG } from "@/lib/data/demo-catalog";
 import { INITIAL_TOURS_CATALOG } from "@/lib/domain/tours-and-upsells";
@@ -547,40 +548,10 @@ export default function BrandDashboardPage() {
           </div>
         )}
 
-        {/* TAB 3: ORDERS & FULFILLMENT */}
+        {/* TAB 3: ORDERS & FULFILLMENT (LIVE FROM /SHOP & /CHECKOUT) */}
         {tab === "pedidos" && (
-          <div className="space-y-4 text-xs">
-            <h2 className="text-lg font-bold font-serif text-white">Pedidos de Clientes & Despachos</h2>
-            {orders.map((ord) => (
-              <div key={ord.id} className="rounded-2xl border border-white/10 bg-[#0f1b22] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <span className="font-mono text-[#60BEDA] font-bold">{ord.id}</span>
-                  <h3 className="font-bold text-sm text-white">{ord.item}</h3>
-                  <p className="text-gray-400">Cliente: {ord.customer} · Total: <strong className="text-[#F2C894]">{formatCop(ord.totalCop)}</strong></p>
-                  {ord.tracking && <p className="text-emerald-300 font-mono mt-1">Guía de envío: {ord.tracking}</p>}
-                </div>
-                {ord.status === "shipped" ? (
-                  <span className="rounded-full bg-emerald-500/20 px-4 py-2 font-bold text-emerald-300">✓ Despachado</span>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="Número de guía..."
-                      value={trackingInputs[ord.id] || ""}
-                      onChange={(e) => setTrackingInputs({ ...trackingInputs, [ord.id]: e.target.value })}
-                      className="rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleDispatchOrder(ord.id)}
-                      className="rounded-full bg-[#F2C894] px-4 py-2 font-extrabold text-[#0a1116]"
-                    >
-                      Despachar
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
+          <div className="space-y-6 text-xs">
+            <LiveBookingsDispatchPanel role="brand" />
           </div>
         )}
 

@@ -374,7 +374,123 @@ export const STORAGE_KEYS = {
   tours: "rof_live_tours_v1",
   opsListings: "rof_live_ops_listings_v1",
   cart: "rof_live_shop_cart_v1",
+  bookings: "rof_live_bookings_orders_v1",
 } as const;
+
+export type BookingOrderKind = "flight" | "moto_class" | "tour" | "shop_order";
+
+export interface LiveBookingOrderRecord {
+  id: string;
+  kind: BookingOrderKind;
+  qrToken: string;
+  title: string;
+  itemId: string;
+  providerOrBrandName: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  customerCity: string;
+  scheduledDate: string;
+  quantity: number;
+  passengerWeightKg?: number;
+  isClubMember: boolean;
+  isGiftVoucher: boolean;
+  healthWaiverAccepted: boolean;
+  grossTotalCop: number;
+  clubSavingsCop: number;
+  platformCommissionCop: number;
+  alphaVisionShareCop: number;
+  providerNetCop: number;
+  status: "confirmed" | "checked_in" | "in_progress" | "completed" | "shipped" | "rescheduled_weather" | "cancelled";
+  mediaDeliveredUrl?: string;
+  shippingTrackingNumber?: string;
+  instructorNote?: string;
+  pointsEarned: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const INITIAL_LIVE_BOOKINGS: LiveBookingOrderRecord[] = [
+  {
+    id: "BK-SKY-901",
+    kind: "flight",
+    qrToken: "QR-ROF-SKY-901",
+    title: "Vuelo Tándem Parapente San Félix + Video 4K",
+    itemId: "skyfly-san-felix",
+    providerOrBrandName: "Skyfly Oficial · Capitán Julián Osorio",
+    customerName: "Camilo Rodríguez",
+    customerEmail: "camilo@ejemplo.co",
+    customerPhone: "+57 300 412 8890",
+    customerCity: "Medellín",
+    scheduledDate: "2026-12-06 10:00 AM",
+    quantity: 1,
+    passengerWeightKg: 74,
+    isClubMember: true,
+    isGiftVoucher: false,
+    healthWaiverAccepted: true,
+    grossTotalCop: 263500,
+    clubSavingsCop: 46500,
+    platformCommissionCop: 21080,
+    alphaVisionShareCop: 21080,
+    providerNetCop: 242420,
+    status: "confirmed",
+    pointsEarned: 264,
+    createdAt: "2026-12-01T09:15:00Z",
+    updatedAt: "2026-12-01T09:15:00Z",
+  },
+  {
+    id: "BK-MOTO-902",
+    kind: "moto_class",
+    qrToken: "QR-ROF-MOTO-902",
+    title: "Experiencia Cero a Cien (Iniciación en Moto)",
+    itemId: "experiencia-cero-a-cien",
+    providerOrBrandName: "Cero a Cien Academy · Instructor Mateo Ramírez",
+    customerName: "Santiago Restrepo Ochoa",
+    customerEmail: "santiago@ejemplo.co",
+    customerPhone: "+57 311 774 2210",
+    customerCity: "Medellín",
+    scheduledDate: "2026-12-06 08:30 AM",
+    quantity: 1,
+    isClubMember: false,
+    isGiftVoucher: false,
+    healthWaiverAccepted: true,
+    grossTotalCop: 350000,
+    clubSavingsCop: 0,
+    platformCommissionCop: 28000,
+    alphaVisionShareCop: 28000,
+    providerNetCop: 322000,
+    status: "confirmed",
+    pointsEarned: 350,
+    createdAt: "2026-12-01T09:40:00Z",
+    updatedAt: "2026-12-01T09:40:00Z",
+  },
+  {
+    id: "ORD-SHOP-903",
+    kind: "shop_order",
+    qrToken: "QR-ROF-ORD-903",
+    title: "Casco Adventure Dual Sport ECE 22.06",
+    itemId: "prod-helmet-01",
+    providerOrBrandName: "Royal Enfield Colombia",
+    customerName: "Valeria Gómez",
+    customerEmail: "valeria@ejemplo.co",
+    customerPhone: "+57 315 229 0041",
+    customerCity: "Bogotá",
+    scheduledDate: "Envío 24-48h",
+    quantity: 1,
+    isClubMember: true,
+    isGiftVoucher: false,
+    healthWaiverAccepted: true,
+    grossTotalCop: 748000,
+    clubSavingsCop: 132000,
+    platformCommissionCop: 89760,
+    alphaVisionShareCop: 35904,
+    providerNetCop: 658240,
+    status: "confirmed",
+    pointsEarned: 748,
+    createdAt: "2026-12-01T10:10:00Z",
+    updatedAt: "2026-12-01T10:10:00Z",
+  },
+];
 
 export function readClientMirror<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;

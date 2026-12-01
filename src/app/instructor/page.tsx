@@ -24,6 +24,7 @@ import {
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { formatCop } from "@/lib/domain/types";
 import { OperatorListingManager } from "@/components/ops/OperatorListingManager";
+import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
 
 export default function InstructorOSPage() {
   const [attendance, setAttendance] = useState<"pending" | "present" | "absent">("pending");
@@ -338,7 +339,8 @@ export default function InstructorOSPage() {
           </div>
         </div>
 
-        {/* GESTIÓN DE CLASES DE MOTO Y CUPOS DEL INSTRUCTOR */}
+        {/* ALUMNOS EN VIVO DESDE /CHECKOUT + GESTIÓN DE CLASES DE MOTO */}
+        <LiveBookingsDispatchPanel role="instructor" />
         <OperatorListingManager mode="instructor" ownerName="Instructor Mateo Ramírez" />
       </main>
     </div>

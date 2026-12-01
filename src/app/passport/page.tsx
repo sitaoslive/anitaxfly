@@ -52,6 +52,7 @@ import {
 } from "lucide-react";
 
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
+import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
 import { EXPERIENCES_CATALOG } from "@/lib/data/demo-catalog";
 import { formatCop } from "@/lib/domain/types";
 import {
@@ -311,6 +312,9 @@ export default function AdventurePassport3WowPage() {
                   {adventureLiveActive ? "⚡ MODO LIVE ACTIVO" : "Modo Live"}
                 </button>
               </div>
+
+              {/* LIVE BOOKINGS, QR CODES, 4K MEDIA & ORDER TRACKING */}
+              <LiveBookingsDispatchPanel role="customer" compact />
 
               {/* HERO DINÁMICO */}
               {adventureLiveActive ? (

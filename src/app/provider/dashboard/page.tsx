@@ -36,6 +36,7 @@ import {
   PROVIDER_PLANS,
 } from "@/lib/domain/revenue-os";
 import { OperatorListingManager } from "@/components/ops/OperatorListingManager";
+import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
 
 type ProviderSubTab = "inicio" | "reservas" | "calendario" | "experiencias" | "finanzas" | "membresia" | "equipo";
 
@@ -655,9 +656,10 @@ export default function ProviderDashboardWowPage() {
           </div>
         )}
 
-        {/* CONSTRUCTOR DE TOURS MULTI-DÍA PARA GUÍAS Y OPERADORES */}
-        {(tab === "inicio" || tab === "experiencias") && (
-          <div className="mt-8">
+        {/* RESERVAS DE TOURS EN VIVO + CONSTRUCTOR DE TOURS MULTI-DÍA */}
+        {(tab === "inicio" || tab === "reservas" || tab === "experiencias") && (
+          <div className="mt-8 space-y-8">
+            <LiveBookingsDispatchPanel role="tour_operator" />
             <OperatorListingManager mode="tour_operator" ownerName={org.commercialName} />
           </div>
         )}
