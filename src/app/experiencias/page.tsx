@@ -363,7 +363,7 @@ export default function ExperiencesPage() {
                     </div>
 
                     <Link
-                      href="/memberships"
+                      href="/club"
                       className="mt-4 block w-full rounded-xl bg-[#F2C894] py-2 text-center text-xs font-bold text-black transition-colors hover:bg-white"
                     >
                       Suscribirme

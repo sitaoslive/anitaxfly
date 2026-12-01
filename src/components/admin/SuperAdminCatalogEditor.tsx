@@ -270,8 +270,13 @@ export function SuperAdminCatalogEditor() {
         if (data && Array.isArray(data.experiences) && data.experiences.length > 0) {
           // Merge server items with catalog
           setCatalog((prev) => {
-            const serverMap = new Map(data.experiences.map((e: any) => [e.id, e]));
-            return prev.map((item) => (serverMap.has(item.id) ? { ...item, ...serverMap.get(item.id) } : item));
+            const serverMap = new Map<string, Partial<EditableCatalogItem>>(
+              data.experiences.map((e: Partial<EditableCatalogItem>) => [String(e.id), e])
+            );
+            return prev.map((item) => {
+              const serverItem = serverMap.get(item.id);
+              return serverItem ? { ...item, ...serverItem } : item;
+            });
           });
         }
       })
@@ -328,9 +333,10 @@ export function SuperAdminCatalogEditor() {
   };
 
   const handleToggleStatus = (id: string) => {
-    const updated = catalog.map((item) => {
+    const updated: EditableCatalogItem[] = catalog.map((item) => {
       if (item.id === id) {
-        const nextStatus = item.status === "published" ? "paused" : item.status === "paused" ? "draft" : "published";
+        const nextStatus: EditableCatalogItem["status"] =
+          item.status === "published" ? "paused" : item.status === "paused" ? "draft" : "published";
         return { ...item, status: nextStatus };
       }
       return item;

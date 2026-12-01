@@ -338,7 +338,7 @@ export default function AuthenticatedCustomerAppPage() {
               <Plane className="w-5 h-5 text-[#178FAF]" />
               <span>Fly</span>
             </Link>
-            <Link href="/courses" className="p-2.5 rounded-2xl bg-white border border-[#DDE7D8] flex flex-col items-center gap-1.5 shadow-sm">
+            <Link href="/cero-a-cien" className="p-2.5 rounded-2xl bg-white border border-[#DDE7D8] flex flex-col items-center gap-1.5 shadow-sm">
               <GraduationCap className="w-5 h-5 text-[#344B38]" />
               <span>Courses</span>
             </Link>
@@ -352,11 +352,11 @@ export default function AuthenticatedCustomerAppPage() {
               <Mountain className="w-5 h-5 text-[#172B21]" />
               <span>Tours</span>
             </Link>
-            <Link href="/clubs" className="p-2.5 rounded-2xl bg-white border border-[#DDE7D8] flex flex-col items-center gap-1.5 shadow-sm">
+            <Link href="/club" className="p-2.5 rounded-2xl bg-white border border-[#DDE7D8] flex flex-col items-center gap-1.5 shadow-sm">
               <Users className="w-5 h-5 text-[#178FAF]" />
               <span>Clubs</span>
             </Link>
-            <Link href="/events" className="p-2.5 rounded-2xl bg-white border border-[#DDE7D8] flex flex-col items-center gap-1.5 shadow-sm">
+            <Link href="/together" className="p-2.5 rounded-2xl bg-white border border-[#DDE7D8] flex flex-col items-center gap-1.5 shadow-sm">
               <Calendar className="w-5 h-5 text-[#344B38]" />
               <span>Events</span>
             </Link>

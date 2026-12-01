@@ -14,7 +14,12 @@ export async function GET(req: NextRequest) {
   let result = [...INITIAL_TOURS_CATALOG];
 
   if (difficulty && difficulty !== "all") {
-    result = result.filter((t) => t.difficultyLevel.toLowerCase() === difficulty.toLowerCase());
+    const query = difficulty.toLowerCase();
+    result = result.filter(
+      (t) =>
+        t.title.toLowerCase().includes(query) ||
+        t.stages.some((s) => s.terrainType.toLowerCase().includes(query))
+    );
   }
 
   if (maxDays) {

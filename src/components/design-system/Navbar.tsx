@@ -146,14 +146,26 @@ export function Navbar({ variant = "ecosystem" }: NavbarProps) {
               Adventure Passport (App)
             </Link>
             <div className="my-1 border-t border-white/10" />
-            <Link href="/admin" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 text-[#F2C894] hover:bg-white/5">
-              Command Center (Admin)
+            <Link href="/tutorial" onClick={() => setMobileOpen(false)} className="rounded-lg bg-[#F2C894]/15 px-3 py-2 font-bold text-[#F2C894] hover:bg-[#F2C894]/25">
+              Guía &amp; Tutorial Demo
             </Link>
-            <Link href="/instructor" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-white/5">
-              Instructor OS
+            <Link href="/admin/super" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 font-bold text-[#F2C894] hover:bg-white/5">
+              Super Admin &amp; Business Studio
             </Link>
             <Link href="/pilot" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-white/5">
-              XKY FLY Pilot OS
+              Pilot Cockpit (Skyfly)
+            </Link>
+            <Link href="/instructor" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-white/5">
+              Instructor OS (Cero a Cien)
+            </Link>
+            <Link href="/brand/dashboard" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-white/5">
+              Brand OS (Marcas &amp; Sponsors)
+            </Link>
+            <Link href="/provider/dashboard" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-white/5">
+              Provider OS (Aliados)
+            </Link>
+            <Link href="/partners/join" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-white/5">
+              Partner Onboarding (/partners/join)
             </Link>
           </div>
         </div>

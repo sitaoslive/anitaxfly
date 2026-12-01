@@ -493,21 +493,62 @@ export function RideOrFlyGateway({
               </nav>
             </div>
 
-            <div className="space-y-2 border-t border-white/10 pt-4 text-xs">
+            <div className="space-y-1.5 border-t border-white/10 pt-4 text-xs">
+              <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#F2C894]">
+                Portales & Demo Anita
+              </p>
               <Link
-                href="/admin/gateway"
+                href="/tutorial"
                 onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-2 rounded-xl border border-[#178FAF]/40 bg-[#0f1b22] px-4 py-3 font-semibold text-[#60BEDA] hover:border-[#F2C894]"
+                className="flex items-center justify-between rounded-xl bg-[#F2C894] px-4 py-2.5 font-bold text-[#0a1116] hover:bg-white transition"
               >
-                <SlidersHorizontal className="h-4 w-4" />
-                Landing Gateway Manager (CMS)
+                <span>Guía & Tutorial Demo</span>
+                <span>→</span>
               </Link>
               <Link
-                href="/admin"
+                href="/admin/super"
                 onClick={() => setMenuOpen(false)}
-                className="block px-4 py-2 text-[#BDCCD4] hover:text-white"
+                className="flex items-center gap-2 rounded-xl border border-[#178FAF]/40 bg-[#0f1b22] px-4 py-2.5 font-semibold text-[#60BEDA] hover:border-[#F2C894]"
               >
-                Adventure Command Center →
+                <SlidersHorizontal className="h-4 w-4" />
+                Super Admin & Business Studio
+              </Link>
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <Link
+                  href="/pilot"
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-lg bg-white/5 px-3 py-2 text-center font-medium text-[#BDCCD4] hover:bg-white/10 hover:text-white"
+                >
+                  Pilot OS
+                </Link>
+                <Link
+                  href="/instructor"
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-lg bg-white/5 px-3 py-2 text-center font-medium text-[#BDCCD4] hover:bg-white/10 hover:text-white"
+                >
+                  Instructor OS
+                </Link>
+                <Link
+                  href="/brand/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-lg bg-white/5 px-3 py-2 text-center font-medium text-[#BDCCD4] hover:bg-white/10 hover:text-white"
+                >
+                  Brand OS
+                </Link>
+                <Link
+                  href="/provider/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-lg bg-white/5 px-3 py-2 text-center font-medium text-[#BDCCD4] hover:bg-white/10 hover:text-white"
+                >
+                  Provider OS
+                </Link>
+              </div>
+              <Link
+                href="/partners/join"
+                onClick={() => setMenuOpen(false)}
+                className="block px-3 py-1.5 text-[#BDCCD4] hover:text-white"
+              >
+                Onboarding de Aliados (/partners/join) →
               </Link>
             </div>
           </div>

@@ -67,7 +67,7 @@ export async function POST(request: Request) {
         }
         historicalPriceLedger[item.id].push({
           bookingId: "HISTORICAL_PRESERVED_LOCK",
-          lockedPriceCop: oldItem.basePriceCop,
+          lockedPriceCop: oldItem.basePriceCop ?? 0,
           timestamp: new Date().toISOString(),
         });
       }

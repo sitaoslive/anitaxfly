@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ShieldAlert,
   Send,
@@ -29,6 +30,11 @@ import {
   Activity,
   FileCheck,
   Lock,
+  BookOpen,
+  ExternalLink,
+  Rocket,
+  Bike,
+  UserCheck,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { formatCop } from "@/lib/domain/types";
@@ -37,14 +43,94 @@ import { MasterFlowVisualizer } from "@/components/admin/MasterFlowVisualizer";
 import { SuperAdminCatalogEditor } from "@/components/admin/SuperAdminCatalogEditor";
 import { BusinessStudioOverview } from "@/components/admin/BusinessStudioOverview";
 
+interface QuickCommandItem {
+  id: string;
+  label: string;
+  category: string;
+  tab?: string;
+  href?: string;
+}
+
+const SUPER_ADMIN_COMMANDS: QuickCommandItem[] = [
+  { id: "cmd-studio", label: "Abrir Business Studio (Tu negocio. Tus reglas.)", category: "Super Admin", tab: "business_studio" },
+  { id: "cmd-overview", label: "Ver Executive Dashboard & Ingresos", category: "Super Admin", tab: "overview" },
+  { id: "cmd-catalog", label: "Editar Catálogo, Precios e Imágenes (Permanente)", category: "Super Admin", tab: "tours_catalogo" },
+  { id: "cmd-checklist", label: "Ver Control Maestro de Lanzamiento (32/32)", category: "Super Admin", tab: "checklist" },
+  { id: "cmd-flow", label: "Ver Flujo Interactivo del Ecosistema (8 Niveles)", category: "Super Admin", tab: "flujo_ecosistema" },
+  { id: "cmd-inbox", label: "Abrir Business Inbox / Excepciones", category: "Super Admin", tab: "inbox" },
+  { id: "cmd-zones", label: "Gestionar Ciudades & Voladeros (Clima)", category: "Super Admin", tab: "ciudades_voladeros" },
+  { id: "cmd-providers", label: "Aprobar Proveedores & Pilotos", category: "Super Admin", tab: "proveedores" },
+  { id: "cmd-flags", label: "Configurar Feature Flags", category: "Super Admin", tab: "configuracion" },
+  { id: "cmd-pilot", label: "Demo: Pilot Cockpit (Skyfly)", category: "Portales Demo", href: "/pilot" },
+  { id: "cmd-instructor", label: "Demo: Instructor OS (Cero a Cien)", category: "Portales Demo", href: "/instructor" },
+  { id: "cmd-brand", label: "Demo: Brand OS (Marcas & Patrocinadores)", category: "Portales Demo", href: "/brand/dashboard" },
+  { id: "cmd-provider-os", label: "Demo: Provider OS (Aliado Independiente)", category: "Portales Demo", href: "/provider/dashboard" },
+  { id: "cmd-partner-join", label: "Demo: Onboarding de Aliados (/partners/join)", category: "Portales Demo", href: "/partners/join" },
+  { id: "cmd-passport", label: "Demo: Customer Adventure Passport", category: "Portales Demo", href: "/passport" },
+  { id: "cmd-founder", label: "Founder Business Launch Studio (6 Pasos)", category: "Herramientas Admin", href: "/onboarding/founder" },
+  { id: "cmd-revenue", label: "Revenue Studio & Alpha Vision OS", category: "Herramientas Admin", href: "/admin/revenue" },
+  { id: "cmd-partners-center", label: "Partner Activation Center", category: "Herramientas Admin", href: "/admin/partners" },
+  { id: "cmd-legal", label: "Legal & Safety Center (Waivers & Cláusulas)", category: "Herramientas Admin", href: "/admin/legal" },
+  { id: "cmd-forms", label: "Dynamic Form Builder (Sin Código)", category: "Herramientas Admin", href: "/admin/forms" },
+  { id: "cmd-readiness", label: "Client Readiness Dashboard", category: "Herramientas Admin", href: "/admin/readiness" },
+  { id: "cmd-tutorial", label: "Guía Completa & Script de Demo (/tutorial)", category: "Tutorial", href: "/tutorial" },
+];
+
 export default function SuperAdminCommandCenter3Page() {
-  const [activeArea, setActiveArea] = useState<string>("overview");
+  const router = useRouter();
+  const [activeArea, setActiveArea] = useState<string>("business_studio");
   const [searchCommand, setSearchCommand] = useState<string>("");
+  const [commandOpen, setCommandOpen] = useState<boolean>(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [quickInviteModal, setQuickInviteModal] = useState<boolean>(false);
   const [inviteeName, setInviteeName] = useState("");
   const [inviteeRole, setInviteeRole] = useState("pilot");
   const [inviteeContact, setInviteeContact] = useState("");
   const [inviteSuccess, setInviteSuccess] = useState(false);
+
+  const [featureFlags, setFeatureFlags] = useState([
+    { id: "ff-mv", name: "Motor Multi-Vendor Ride or Fly", enabled: true, desc: "Habilita registros y ventas de pilotos, academias y operadores terceros" },
+    { id: "ff-split", name: "Split Payments Wompi & Liquidación Auditada", enabled: true, desc: "Cálculo determinístico de comisiones y ledger SHA-256 inmutable" },
+    { id: "ff-health", name: "Restricted Health Records (Ley 1581)", enabled: true, desc: "Segregación médica estricta y RLS fuera de herramientas de marketing" },
+    { id: "ff-media", name: "Cápsulas Digitales Multimedia (4K)", enabled: true, desc: "Entrega automática de fotos y videos post-vuelo en Adventure Passport" },
+    { id: "ff-club", name: "Membresías Ride or Fly Club (15% OFF)", enabled: true, desc: "Tarifas preferenciales activas en checkout para miembros del Club" },
+  ]);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const filteredCommands = useMemo(() => {
+    const q = searchCommand.trim().toLowerCase();
+    if (!q) return SUPER_ADMIN_COMMANDS.slice(0, 10);
+    return SUPER_ADMIN_COMMANDS.filter(
+      (c) => c.label.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)
+    );
+  }, [searchCommand]);
+
+  const handleCommandExecute = (cmd: QuickCommandItem) => {
+    setCommandOpen(false);
+    setSearchCommand("");
+    if (cmd.tab) {
+      setActiveArea(cmd.tab);
+    } else if (cmd.href) {
+      router.push(cmd.href);
+    }
+  };
+
+  const handleToggleFlag = (flagId: string) => {
+    setFeatureFlags((prev) =>
+      prev.map((f) => {
+        if (f.id === flagId) {
+          const nextState = !f.enabled;
+          showToast(`${f.name}: ${nextState ? "HABILITADO" : "PAUSADO"}`);
+          return { ...f, enabled: nextState };
+        }
+        return f;
+      })
+    );
+  };
 
   // Business Inbox: Tareas centralizadas por excepción
   const [inboxTasks, setInboxTasks] = useState([
@@ -147,12 +233,19 @@ export default function SuperAdminCommandCenter3Page() {
 
   const handleResolveTask = (id: string) => {
     setInboxTasks((prev) => prev.filter((t) => t.id !== id));
-    alert("Tarea resuelta con éxito en Business Inbox.");
+    showToast("Tarea resuelta y archivada en Business Inbox.");
   };
 
   const handleToggleZoneAuth = (id: string) => {
     setFlightZones((prev) =>
-      prev.map((z) => (z.id === id ? { ...z, humanAuthorized: !z.humanAuthorized } : z))
+      prev.map((z) => {
+        if (z.id === id) {
+          const nextAuth = !z.humanAuthorized;
+          showToast(`${z.name}: ${nextAuth ? "Vuelos habilitados por piloto al mando" : "Operación pausada por seguridad"}`);
+          return { ...z, humanAuthorized: nextAuth };
+        }
+        return z;
+      })
     );
   };
 
@@ -160,7 +253,7 @@ export default function SuperAdminCommandCenter3Page() {
     setProvidersList((prev) =>
       prev.map((p) => (p.id === id ? { ...p, verified: true } : p))
     );
-    alert("Proveedor aprobado y habilitado en el Marketplace.");
+    showToast("Proveedor aprobado y publicado en el Marketplace.");
   };
 
   const handleSendInvite = async (e: React.FormEvent) => {
@@ -223,14 +316,40 @@ export default function SuperAdminCommandCenter3Page() {
             <input
               type="text"
               value={searchCommand}
-              onChange={(e) => setSearchCommand(e.target.value)}
-              placeholder="Buscar acción: 'aprobar proveedor', 'ver checklist', 'voladeros'..."
+              onFocus={() => setCommandOpen(true)}
+              onBlur={() => setTimeout(() => setCommandOpen(false), 180)}
+              onChange={(e) => {
+                setSearchCommand(e.target.value);
+                setCommandOpen(true);
+              }}
+              placeholder="Buscar acción o portal: 'piloto', 'brand', 'precios', 'legal'..."
               className="w-full rounded-2xl bg-black/50 border border-white/10 pl-10 pr-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#F2C894] transition"
             />
+            {commandOpen && (
+              <div className="absolute left-0 right-0 top-12 z-50 max-h-80 overflow-y-auto rounded-2xl border border-[#F2C894]/30 bg-[#0a1116]/98 p-2 shadow-2xl backdrop-blur-xl">
+                {filteredCommands.length === 0 ? (
+                  <p className="px-3 py-2 text-xs text-gray-400">Sin resultados para &ldquo;{searchCommand}&rdquo;</p>
+                ) : (
+                  filteredCommands.map((cmd) => (
+                    <button
+                      key={cmd.id}
+                      type="button"
+                      onMouseDown={() => handleCommandExecute(cmd)}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs text-white hover:bg-[#178FAF]/25 transition"
+                    >
+                      <span className="font-medium truncate">{cmd.label}</span>
+                      <span className="ml-2 shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-[#F2C894]">
+                        {cmd.category}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </div>
 
           {/* Quick Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setQuickInviteModal(true)}
@@ -241,13 +360,61 @@ export default function SuperAdminCommandCenter3Page() {
             </button>
             <Link
               href="/admin/revenue"
-              className="rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-bold text-white hover:bg-white/10 transition"
+              className="rounded-full border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/10 transition"
             >
-              Revenue Center
+              Revenue OS
+            </Link>
+            <Link
+              href="/tutorial"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#DCCA8C]/40 bg-[#DCCA8C]/10 px-3.5 py-2 text-xs font-bold text-[#DCCA8C] hover:bg-[#DCCA8C] hover:text-[#0a1116] transition"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Guía Demo</span>
             </Link>
           </div>
         </div>
+
+        {/* BARRA DE ACCESO DIRECTO A TODOS LOS PORTALES (PARA DEMO CON ANITA) */}
+        <div className="mx-auto max-w-7xl mt-3 pt-3 border-t border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px]">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#60BEDA] shrink-0 mr-1">
+            Abrir Portales:
+          </span>
+          {[
+            { label: "Pilot OS", href: "/pilot", icon: Wind },
+            { label: "Instructor OS", href: "/instructor", icon: Bike },
+            { label: "Brand OS", href: "/brand/dashboard", icon: Store },
+            { label: "Provider OS", href: "/provider/dashboard", icon: Building2 },
+            { label: "Partner Join", href: "/partners/join", icon: UserCheck },
+            { label: "Founder Studio", href: "/onboarding/founder", icon: Rocket },
+            { label: "Legal Center", href: "/admin/legal", icon: ShieldCheck },
+            { label: "Form Builder", href: "/admin/forms", icon: FileCheck },
+            { label: "Readiness", href: "/admin/readiness", icon: Activity },
+            { label: "Customer Passport", href: "/passport", icon: Compass },
+          ].map((portal) => {
+            const Icon = portal.icon;
+            return (
+              <Link
+                key={portal.href}
+                href={portal.href}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/35 px-3 py-1 font-semibold text-gray-200 hover:border-[#F2C894] hover:text-[#F2C894] transition whitespace-nowrap"
+              >
+                <Icon className="w-3 h-3 text-[#F2C894]" />
+                <span>{portal.label}</span>
+                <ExternalLink className="w-2.5 h-2.5 opacity-60" />
+              </Link>
+            );
+          })}
+        </div>
       </header>
+
+      {toastMessage && (
+        <div className="mx-auto max-w-7xl px-6 pt-4">
+          <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-300 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
+        </div>
+      )}
 
       {/* 11 GRANDES ÁREAS OPERATIVAS (SUPER ADMIN NAVIGATION) */}
       <div className="mx-auto max-w-7xl px-6 py-4 border-b border-white/10">
@@ -308,12 +475,24 @@ export default function SuperAdminCommandCenter3Page() {
                   setActiveArea("finanzas");
                 } else if (moduleId === "mi_equipo" || moduleId === "proveedores") {
                   setActiveArea("proveedores");
-                } else if (moduleId === "marketing_marcas" || moduleId === "alianzas" || moduleId === "mis_marcas") {
+                } else if (moduleId === "marketing_marcas" || moduleId === "mis_marcas") {
                   setActiveArea("marketing_marcas");
+                } else if (moduleId === "alianzas") {
+                  router.push("/admin/partners");
                 } else if (moduleId === "legal_seguridad") {
-                  setActiveArea("salud_seguridad");
+                  router.push("/admin/legal");
+                } else if (moduleId === "formularios") {
+                  router.push("/admin/forms");
+                } else if (moduleId === "mi_empresa") {
+                  router.push("/onboarding/founder");
+                } else if (moduleId === "mis_recursos") {
+                  setActiveArea("ciudades_voladeros");
+                } else if (moduleId === "membresias") {
+                  router.push("/club");
+                } else if (moduleId === "website_studio") {
+                  router.push("/admin/gateway");
                 } else {
-                  setActiveArea(moduleId);
+                  setActiveArea("overview");
                 }
               }}
             />
@@ -785,20 +964,23 @@ export default function SuperAdminCommandCenter3Page() {
             </div>
 
             <div className="p-6 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-4">
-              {[
-                { name: "Motor Multi-Vendor Ride or Fly", enabled: true, desc: "Habilita registros de terceros" },
-                { name: "Split Payments Wompi Automático", enabled: true, desc: "Dispersión porcentual inmediata" },
-                { name: "Restricted Health Records (Ley 1581)", enabled: true, desc: "Segregación médica activa" },
-                { name: "Cápsulas Digitales Multimedia", enabled: true, desc: "Generación de recuerdos post-vuelo" },
-              ].map((flag) => (
-                <div key={flag.name} className="flex justify-between items-center border-b border-white/5 pb-3">
+              {featureFlags.map((flag) => (
+                <div key={flag.id} className="flex justify-between items-center gap-4 border-b border-white/5 pb-3 last:border-b-0 last:pb-0">
                   <div>
                     <h4 className="font-bold text-white">{flag.name}</h4>
                     <p className="text-gray-400 text-[11px]">{flag.desc}</p>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 font-bold font-mono text-[10px]">
-                    HABILITADO
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleFlag(flag.id)}
+                    className={`px-3.5 py-1.5 rounded-full font-bold font-mono text-[10px] transition shrink-0 ${
+                      flag.enabled
+                        ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/30"
+                        : "bg-red-500/20 text-red-300 border border-red-500/30 hover:bg-red-500/30"
+                    }`}
+                  >
+                    {flag.enabled ? "HABILITADO" : "PAUSADO"}
+                  </button>
                 </div>
               ))}
             </div>

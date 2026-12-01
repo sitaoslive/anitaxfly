@@ -47,8 +47,9 @@ export function BusinessStudioOverview({
 }) {
   const [activeModuleModal, setActiveModuleModal] = useState<string | null>(null);
   const [approvalDrawerOpen, setApprovalDrawerOpen] = useState(false);
+  const [approvalFeedback, setApprovalFeedback] = useState<string | null>(null);
 
-  const pendingApprovals = [
+  const [pendingApprovals, setPendingApprovals] = useState([
     {
       id: "appr-01",
       category: "Piloto Tándem",
@@ -73,7 +74,17 @@ export function BusinessStudioOverview({
       time: "Hace 3 horas",
       status: "pending",
     },
-  ];
+  ]);
+
+  const handleApprovalAction = (id: string, title: string, action: "approved" | "reviewed") => {
+    setPendingApprovals((prev) => prev.filter((item) => item.id !== id));
+    setApprovalFeedback(
+      action === "approved"
+        ? `Aprobado y publicado: ${title}`
+        : `Enviado a revisión con comentarios: ${title}`
+    );
+    setTimeout(() => setApprovalFeedback(null), 3500);
+  };
 
   const modules: BusinessStudioModule[] = [
     {
@@ -81,7 +92,7 @@ export function BusinessStudioOverview({
       title: "Mi empresa",
       subtitle: "Información legal y financiera",
       icon: Building2,
-      route: "/admin/super",
+      route: "/onboarding/founder",
       badge: "NIT / RUT",
     },
     {
@@ -89,7 +100,7 @@ export function BusinessStudioOverview({
       title: "Mis marcas",
       subtitle: "Identidad visual y contenido",
       icon: Flag,
-      route: "/admin/super",
+      route: "/admin/gateway",
       badge: "Cero a Cien · Skyfly",
     },
     {
@@ -97,7 +108,7 @@ export function BusinessStudioOverview({
       title: "RIDE Studio",
       subtitle: "Cursos, motos y experiencias",
       icon: Bike,
-      route: "/admin/super",
+      route: "/admin/precios",
       badge: "Academia",
     },
     {
@@ -105,7 +116,7 @@ export function BusinessStudioOverview({
       title: "FLY Studio",
       subtitle: "Vuelos, pilotos y voladeros",
       icon: Wind,
-      route: "/admin/super",
+      route: "/admin/voladeros",
       badge: "Parapente",
     },
     {
@@ -113,7 +124,7 @@ export function BusinessStudioOverview({
       title: "Mi equipo",
       subtitle: "Personal y proveedores",
       icon: Users,
-      route: "/admin/super",
+      route: "/admin/pilotos",
       badge: "186 Miembros",
     },
     {
@@ -129,7 +140,7 @@ export function BusinessStudioOverview({
       title: "Mis recursos",
       subtitle: "Equipos e inventario",
       icon: Package,
-      route: "/admin/resources",
+      route: "/admin/voladeros",
       badge: "Flota & Alas",
     },
     {
@@ -169,7 +180,7 @@ export function BusinessStudioOverview({
       title: "Website Studio",
       subtitle: "Contenido y publicación",
       icon: Globe,
-      route: "/admin/super",
+      route: "/admin/gateway",
       badge: "CMS Dinámico",
     },
   ];
@@ -313,39 +324,51 @@ export function BusinessStudioOverview({
               </button>
             </div>
 
-            <div className="space-y-3">
-              {pendingApprovals.map((appr) => (
-                <div
-                  key={appr.id}
-                  className="p-4 rounded-2xl bg-[#0a1116] border border-white/10 space-y-2 text-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 rounded bg-[#D1B77A]/20 text-[#D1B77A] text-[10px] font-bold">
-                      {appr.category}
-                    </span>
-                    <span className="text-gray-400 text-[10px]">{appr.time}</span>
-                  </div>
-                  <h4 className="font-bold text-white text-sm">{appr.title}</h4>
-                  <p className="text-gray-400 text-xs">Solicitado por: <span className="text-gray-200">{appr.applicant}</span></p>
+            {approvalFeedback && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300">
+                {approvalFeedback}
+              </div>
+            )}
 
-                  <div className="flex items-center gap-2 pt-2 border-t border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => alert(`Aprobado: ${appr.title}`)}
-                      className="flex-1 py-1.5 rounded-lg bg-emerald-400 text-[#0a1116] font-bold text-xs hover:bg-emerald-300 transition"
-                    >
-                      Aprobar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => alert(`Rechazado con notas: ${appr.title}`)}
-                      className="px-3 py-1.5 rounded-lg border border-white/15 text-gray-300 hover:text-white text-xs transition"
-                    >
-                      Revisar
-                    </button>
-                  </div>
+            <div className="space-y-3">
+              {pendingApprovals.length === 0 ? (
+                <div className="rounded-2xl border border-white/10 bg-[#0a1116] p-6 text-center text-xs text-emerald-400">
+                  ¡Todo al día! No hay solicitudes pendientes de aprobación.
                 </div>
-              ))}
+              ) : (
+                pendingApprovals.map((appr) => (
+                  <div
+                    key={appr.id}
+                    className="p-4 rounded-2xl bg-[#0a1116] border border-white/10 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="px-2 py-0.5 rounded bg-[#D1B77A]/20 text-[#D1B77A] text-[10px] font-bold">
+                        {appr.category}
+                      </span>
+                      <span className="text-gray-400 text-[10px]">{appr.time}</span>
+                    </div>
+                    <h4 className="font-bold text-white text-sm">{appr.title}</h4>
+                    <p className="text-gray-400 text-xs">Solicitado por: <span className="text-gray-200">{appr.applicant}</span></p>
+
+                    <div className="flex items-center gap-2 pt-2 border-t border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => handleApprovalAction(appr.id, appr.title, "approved")}
+                        className="flex-1 py-1.5 rounded-lg bg-emerald-400 text-[#0a1116] font-bold text-xs hover:bg-emerald-300 transition"
+                      >
+                        Aprobar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApprovalAction(appr.id, appr.title, "reviewed")}
+                        className="px-3 py-1.5 rounded-lg border border-white/15 text-gray-300 hover:text-white text-xs transition"
+                      >
+                        Revisar
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
 
             <button
