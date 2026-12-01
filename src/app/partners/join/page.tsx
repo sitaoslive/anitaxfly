@@ -1,661 +1,955 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
-  Compass,
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
-  Sparkles,
   Wind,
   Bike,
   MapPin,
   ShoppingBag,
   Flag,
   Users,
-  QrCode,
   DollarSign,
   Copy,
   Check,
-  Send,
   Building2,
   ShieldCheck,
+  Upload,
+  FileCheck,
+  Sparkles,
   ExternalLink,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { formatCop } from "@/lib/domain/types";
 import {
-  PartnerRole,
-  OperatingStructure,
-  PARTNER_JOURNEYS,
-  recommendPartnerPlan,
-  generateDirectBookingTools,
-} from "@/lib/domain/partner-engine";
+  PartnerApplicationRecord,
+  PartnerOnboardingRole,
+  STORAGE_KEYS,
+  readClientMirror,
+  writeClientMirror,
+  INITIAL_LIVE_APPLICATIONS,
+} from "@/lib/data/live-platform-store";
 
-export default function PartnerJoinPage() {
-  const [selectedRole, setSelectedRole] = useState<PartnerRole | null>(null);
-  const [step, setStep] = useState<"discovery" | "journey" | "quickstart" | "calculator" | "direct_tools" | "success">("discovery");
+const ROLE_CARDS: {
+  id: PartnerOnboardingRole;
+  title: string;
+  subtitle: string;
+  destinationRoute: string;
+  destinationLabel: string;
+  image: string;
+  defaultOffer: string;
+  defaultPrice: number;
+  requiredDocs: string[];
+}[] = [
+  {
+    id: "pilot",
+    title: "Soy Piloto Tándem",
+    subtitle: "Ofrece vuelos en parapente, gestiona turnos y entregas 4K.",
+    destinationRoute: "/pilot",
+    destinationLabel: "Abrir Pilot Cockpit",
+    image: "https://images.unsplash.com/photo-1516738901171-8eb4fc13bd20?auto=format&fit=crop&w=600&q=80",
+    defaultOffer: "Vuelo Tándem Parapente + Video 4K",
+    defaultPrice: 280000,
+    requiredDocs: ["Licencia Piloto Biplaza FAI / Federada", "Póliza Responsabilidad Civil Vigente", "RUT y Certificación Bancaria"],
+  },
+  {
+    id: "motorcycle_instructor",
+    title: "Soy Instructor de Moto",
+    subtitle: "Dicta cursos, evalúa alumnos y gestiona tu pista o academia.",
+    destinationRoute: "/instructor",
+    destinationLabel: "Abrir Instructor OS",
+    image: "https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?auto=format&fit=crop&w=600&q=80",
+    defaultOffer: "Curso Práctico Manejo Defensivo y Curvas",
+    defaultPrice: 350000,
+    requiredDocs: ["Licencia Conducción A2 Vigente", "Certificación Instructor / Experiencia", "SOAT y Tecnomecánica de Motos"],
+  },
+  {
+    id: "tour_operator",
+    title: "Soy Guía u Operador de Tours",
+    subtitle: "Publica rutas multi-día en moto y gestiona grupos.",
+    destinationRoute: "/provider/dashboard",
+    destinationLabel: "Abrir Provider / Tour OS",
+    image: "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=600&q=80",
+    defaultOffer: "Expedición 2 Días Cordillera & Café",
+    defaultPrice: 890000,
+    requiredDocs: ["Registro Nacional de Turismo (RNT)", "Póliza de Asistencia Médica Grupal", "RUT y Certificación Bancaria"],
+  },
+  {
+    id: "brand",
+    title: "Tengo una Marca / Tienda",
+    subtitle: "Vende cascos, equipamiento y accesorios en la tienda y app.",
+    destinationRoute: "/brand/dashboard",
+    destinationLabel: "Abrir Brand OS",
+    image: "https://images.unsplash.com/photo-1558980664-769d59546b3d?auto=format&fit=crop&w=600&q=80",
+    defaultOffer: "Casco Adventure Carbono ECE 22.06",
+    defaultPrice: 950000,
+    requiredDocs: ["Cámara de Comercio y RUT", "Certificado de Garantía / Homologación", "Certificación Bancaria"],
+  },
+  {
+    id: "sponsor",
+    title: "Soy Patrocinador",
+    subtitle: "Patrocina tours, clases, vuelos y eventos oficiales.",
+    destinationRoute: "/sponsorships",
+    destinationLabel: "Abrir Sponsorship Marketplace",
+    image: "https://images.unsplash.com/photo-1558981359-219d6364c9c8?auto=format&fit=crop&w=600&q=80",
+    defaultOffer: "Patrocinio Oficial Tour / Clase Cero a Cien",
+    defaultPrice: 3500000,
+    requiredDocs: ["RUT Corporativo", "Manual de Marca / Logo en Alta Resolución"],
+  },
+  {
+    id: "club",
+    title: "Tengo un Club / Comunidad",
+    subtitle: "Conecta tus rodadas y accede a beneficios del ecosistema.",
+    destinationRoute: "/provider/dashboard",
+    destinationLabel: "Abrir Portal Aliado",
+    image: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=600&q=80",
+    defaultOffer: "Rodada Mensual Comunitaria Oficial",
+    defaultPrice: 120000,
+    requiredDocs: ["Documento Representante del Club", "Protocolo de Rodada Segura"],
+  },
+];
 
-  // Quickstart Form State
-  const [fullName, setFullName] = useState("");
-  const [businessName, setBusinessName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+const FLYING_SITES_OPTIONS = [
+  "San Félix (Medellín)",
+  "Sopó (Cundinamarca)",
+  "Cañón del Chicamocha",
+  "Jericó (Antioquia)",
+  "Cocorná (Antioquia)",
+  "Roldanillo (Valle)",
+];
+
+function PartnerJoinContent() {
+  const searchParams = useSearchParams();
+  const inviteCodeParam = searchParams.get("invite") || "";
+  const roleParam = searchParams.get("role") as PartnerOnboardingRole | null;
+  const nameParam = searchParams.get("name") || "";
+  const businessParam = searchParams.get("business") || "";
+  const emailParam = searchParams.get("email") || "";
+  const phoneParam = searchParams.get("phone") || "";
+
+  const [selectedRole, setSelectedRole] = useState<PartnerOnboardingRole | null>(roleParam || null);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(roleParam ? 2 : 1);
+
+  // Step 2: Profile & Role-Specific Form
+  const [fullName, setFullName] = useState(nameParam);
+  const [businessName, setBusinessName] = useState(businessParam);
+  const [email, setEmail] = useState(emailParam);
+  const [phone, setPhone] = useState(phoneParam);
   const [city, setCity] = useState("Medellín");
-  const [operatingStructure, setOperatingStructure] = useState<OperatingStructure>("independent");
+  const [taxId, setTaxId] = useState("");
+  const [operatingStructure, setOperatingStructure] = useState<"independent" | "academy_or_company" | "brand_or_store">("independent");
 
-  // Calculator State
-  const [monthlyVolumeCop, setMonthlyVolumeCop] = useState<number>(4000000);
-  const [directRatio, setDirectRatio] = useState<number>(0.50);
+  // Role-specific details
+  const [pilotLicenseNumber, setPilotLicenseNumber] = useState("");
+  const [flyingSites, setFlyingSites] = useState<string[]>(["San Félix (Medellín)"]);
+  const [gliderEquipment, setGliderEquipment] = useState("");
+  const [instructorCertification, setInstructorCertification] = useState("");
+  const [motorcyclesFleet, setMotorcyclesFleet] = useState("");
+  const [tourRoutesOffered, setTourRoutesOffered] = useState("");
+  const [maxGroupCapacity, setMaxGroupCapacity] = useState(10);
+  const [brandCategory, setBrandCategory] = useState("Cascos, Chaquetas y Accesorios Moto");
+  const [catalogSize, setCatalogSize] = useState("25 productos en stock");
+  const [shippingCoverage, setShippingCoverage] = useState("Envíos a toda Colombia (24-48h)");
 
-  // Copied state
-  const [copiedLink, setCopiedLink] = useState(false);
+  // Offer
+  const [primaryOfferTitle, setPrimaryOfferTitle] = useState("");
+  const [primaryOfferPriceCop, setPrimaryOfferPriceCop] = useState<number>(280000);
 
-  const planRecommendation = recommendPartnerPlan({
-    role: selectedRole || "pilot",
-    monthlyBookingVolumeCop: monthlyVolumeCop,
-    providerGeneratedSalesRatio: directRatio,
-    locationsCount: 1,
-    instructorsOrPilotsCount: 1,
-  });
+  // Step 3: Commercial Plan, Bank & Docs
+  const [selectedPlan, setSelectedPlan] = useState<PartnerApplicationRecord["selectedPlan"]>("pro");
+  const [bankName, setBankName] = useState("Bancolombia");
+  const [bankAccountType, setBankAccountType] = useState<"Ahorros" | "Corriente">("Ahorros");
+  const [bankAccountNumber, setBankAccountNumber] = useState("");
+  const [uploadedDocNames, setUploadedDocNames] = useState<Record<string, string>>({});
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
 
-  const directTools = generateDirectBookingTools(
-    businessName || "mi-negocio-adventure",
-    planRecommendation.recommendedPlanId === "business"
-      ? "business"
-      : planRecommendation.recommendedPlanId === "pro"
-      ? "pro"
-      : "partner"
-  );
+  // Submission State
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submittedRecord, setSubmittedRecord] = useState<PartnerApplicationRecord | null>(null);
+  const [copiedDirectUrl, setCopiedDirectUrl] = useState(false);
 
-  const roles = [
-    {
-      id: "pilot" as PartnerRole,
-      title: "Soy piloto",
-      subtitle: "Ofrece vuelos y experiencias.",
-      image: "https://images.unsplash.com/photo-1516738901171-8eb4fc13bd20?auto=format&fit=crop&w=600&q=80",
-    },
-    {
-      id: "motorcycle_instructor" as PartnerRole,
-      title: "Soy instructor",
-      subtitle: "Crea cursos y gestiona alumnos.",
-      image: "https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?auto=format&fit=crop&w=600&q=80",
-    },
-    {
-      id: "tour_operator" as PartnerRole,
-      title: "Soy guía u operador",
-      subtitle: "Publica y vende tus tours.",
-      image: "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=600&q=80",
-    },
-    {
-      id: "brand" as PartnerRole,
-      title: "Tengo una marca",
-      subtitle: "Abre tu tienda digital.",
-      image: "https://images.unsplash.com/photo-1558980664-769d59546b3d?auto=format&fit=crop&w=600&q=80",
-    },
-    {
-      id: "sponsor" as PartnerRole,
-      title: "Soy patrocinador",
-      subtitle: "Conecta con una comunidad.",
-      image: "https://images.unsplash.com/photo-1558981359-219d6364c9c8?auto=format&fit=crop&w=600&q=80",
-    },
-    {
-      id: "club" as PartnerRole,
-      title: "Tengo un club",
-      subtitle: "Haz crecer tu comunidad.",
-      image: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=600&q=80",
-    },
-  ];
+  const roleConfig = ROLE_CARDS.find((r) => r.id === selectedRole) || ROLE_CARDS[0];
 
-  const handleSelectRole = (roleId: PartnerRole) => {
+  useEffect(() => {
+    if (selectedRole) {
+      const cfg = ROLE_CARDS.find((r) => r.id === selectedRole);
+      if (cfg) {
+        if (!primaryOfferTitle) setPrimaryOfferTitle(cfg.defaultOffer);
+        setPrimaryOfferPriceCop(cfg.defaultPrice);
+        if (selectedRole === "brand") {
+          setOperatingStructure("brand_or_store");
+          setSelectedPlan("brand_growth");
+        }
+      }
+    }
+  }, [selectedRole]);
+
+  const handleChooseRole = (roleId: PartnerOnboardingRole) => {
     setSelectedRole(roleId);
-    setStep("journey");
+    const cfg = ROLE_CARDS.find((r) => r.id === roleId);
+    if (cfg) {
+      setPrimaryOfferTitle(cfg.defaultOffer);
+      setPrimaryOfferPriceCop(cfg.defaultPrice);
+      if (roleId === "brand") {
+        setOperatingStructure("brand_or_store");
+        setSelectedPlan("brand_growth");
+      } else {
+        setOperatingStructure("independent");
+        setSelectedPlan("pro");
+      }
+    }
+    setStep(2);
   };
 
-  const handleQuickstartSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setStep("calculator");
+  const toggleSite = (site: string) => {
+    setFlyingSites((prev) =>
+      prev.includes(site) ? prev.filter((s) => s !== site) : [...prev, site]
+    );
   };
 
-  const handleAcceptPlan = () => {
-    setStep("direct_tools");
-  };
-
-  const handleCompleteRegistration = async () => {
-    try {
-      await fetch("/api/n8n/dispatch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventType: "partner.onboarding.completed",
-          entityId: `prov-${Date.now()}`,
-          data: {
-            fullName,
-            businessName,
-            email,
-            phone,
-            city,
-            role: selectedRole,
-            operatingStructure,
-            recommendedPlan: planRecommendation.recommendedPlanName,
-            directUrl: directTools.directUrl,
-          },
-        }),
-      }).catch(() => {});
-    } finally {
-      setStep("success");
+  const handleFilePick = (docLabel: string, fileList: FileList | null) => {
+    const file = fileList?.[0];
+    if (file) {
+      setUploadedDocNames((prev) => ({ ...prev, [docLabel]: file.name }));
     }
   };
 
+  const handleSubmitApplication = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedRole) return;
+    setErrorMsg(null);
+
+    if (!fullName.trim() || !businessName.trim() || !email.trim() || !phone.trim()) {
+      setErrorMsg("Por favor completa tu nombre, nombre del negocio, correo y WhatsApp.");
+      setStep(2);
+      return;
+    }
+
+    setSubmitting(true);
+    const docsPayload = roleConfig.requiredDocs.map((docLabel) => ({
+      name: docLabel,
+      fileName: uploadedDocNames[docLabel] || `${docLabel.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.pdf`,
+      status: "uploaded" as const,
+    }));
+
+    const payload = {
+      inviteCode: inviteCodeParam || undefined,
+      role: selectedRole,
+      fullName: fullName.trim(),
+      businessName: businessName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      city: city.trim(),
+      taxId: taxId.trim() || "En trámite",
+      operatingStructure,
+      pilotLicenseNumber: selectedRole === "pilot" ? pilotLicenseNumber || "FAI-PENDIENTE" : undefined,
+      flyingSites: selectedRole === "pilot" ? flyingSites : undefined,
+      gliderEquipment: selectedRole === "pilot" ? gliderEquipment || "Equipo certificado" : undefined,
+      instructorCertification: selectedRole === "motorcycle_instructor" ? instructorCertification || "Instructor Certificado" : undefined,
+      motorcyclesFleet: selectedRole === "motorcycle_instructor" ? motorcyclesFleet || "Motos escuela certificadas" : undefined,
+      tourRoutesOffered: selectedRole === "tour_operator" ? tourRoutesOffered || "Rutas Antioquia y Eje Cafetero" : undefined,
+      maxGroupCapacity: selectedRole === "tour_operator" ? maxGroupCapacity : undefined,
+      brandCategory: selectedRole === "brand" ? brandCategory : undefined,
+      catalogSize: selectedRole === "brand" ? catalogSize : undefined,
+      shippingCoverage: selectedRole === "brand" ? shippingCoverage : undefined,
+      primaryOfferTitle: primaryOfferTitle.trim() || roleConfig.defaultOffer,
+      primaryOfferPriceCop: Number(primaryOfferPriceCop) || roleConfig.defaultPrice,
+      selectedPlan,
+      bankName,
+      bankAccountType,
+      bankAccountNumber: bankAccountNumber.trim() || "Por confirmar",
+      documentsSubmitted: docsPayload,
+    };
+
+    try {
+      const res = await fetch("/api/providers/onboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Error enviando solicitud");
+
+      const created: PartnerApplicationRecord = data.application;
+      // Sync to client mirror so Super Admin (/admin/partners & /admin/super) sees it instantaneously
+      const existing = readClientMirror<PartnerApplicationRecord[]>(
+        STORAGE_KEYS.applications,
+        INITIAL_LIVE_APPLICATIONS
+      );
+      writeClientMirror(STORAGE_KEYS.applications, [created, ...existing.filter((a) => a.id !== created.id)]);
+
+      setSubmittedRecord(created);
+      setStep(4);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "No se pudo enviar la solicitud.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const directBookingUrl = `https://anitaxfly-phi.vercel.app/providers/${(businessName || "mi-negocio")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")}`;
+
   return (
     <div className="min-h-screen bg-[#19201E] text-[#FCFBF7] font-sans pb-24">
-      <DemoDisclaimerStrip context="Universal Partner Launch Studio · Onboarding de Proveedores, Pilotos, Marcas y Operadores." />
+      <DemoDisclaimerStrip context="Universal Partner Launch Studio · Registro real conectado a Super Admin (/admin/partners)" />
 
-      <main className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
-        {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between mb-6">
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+        {/* Top Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition font-medium"
           >
             <ArrowLeft className="w-4 h-4" /> Volver a Ride or Fly
           </Link>
-          <span className="text-[10px] font-mono text-[#D1B77A] font-bold tracking-widest uppercase">
-            RIDE OR FLY · PARTNER NETWORK
-          </span>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/admin/partners"
+              className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-[#88C7A4] hover:bg-white/10 transition"
+            >
+              Ver cola en Super Admin →
+            </Link>
+          </div>
         </div>
 
+        {/* Invite Banner when arriving from Super Admin Link */}
+        {inviteCodeParam && (
+          <div className="mb-6 rounded-2xl border border-emerald-500/40 bg-emerald-950/40 p-4 flex items-start gap-3 text-xs">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-emerald-300">
+                Invitación Oficial de Ride or Fly Verificada · Código: <span className="font-mono">{inviteCodeParam}</span>
+              </p>
+              <p className="text-gray-300 mt-0.5">
+                Anita (Super Admin) te invitó como <strong>{roleConfig.title}</strong>. Completa tus datos profesionales, cuenta bancaria y documentos para activar tu portal.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Step Indicator */}
+        <div className="mb-6 grid grid-cols-4 gap-2 text-[11px]">
+          {[
+            { num: 1, label: "1. Tu Rol" },
+            { num: 2, label: "2. Perfil & Servicio" },
+            { num: 3, label: "3. Plan, Banco & Docs" },
+            { num: 4, label: "4. Enviado a Anita" },
+          ].map((s) => (
+            <button
+              key={s.num}
+              type="button"
+              disabled={s.num === 4 && !submittedRecord}
+              onClick={() => s.num < 4 && setStep(s.num as 1 | 2 | 3)}
+              className={`rounded-xl px-3 py-2 font-bold text-center transition border ${
+                step === s.num
+                  ? "bg-[#D1B77A] text-[#172B21] border-[#D1B77A]"
+                  : step > s.num
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                    : "bg-white/5 text-gray-400 border-white/10"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        {errorMsg && (
+          <div className="mb-4 rounded-2xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-xs text-red-200 font-semibold">
+            {errorMsg}
+          </div>
+        )}
+
         {/* ==================================================== */}
-        {/* STEP 1: ROLE DISCOVERY (EXACT MATCH TO UPLOADED IMG) */}
+        {/* STEP 1: CHOOSE ROLE */}
         {/* ==================================================== */}
-        {step === "discovery" && (
-          <div className="bg-[#F5F2E9] text-[#172B21] rounded-3xl overflow-hidden shadow-2xl border border-white/20 animate-fadeIn">
-            {/* Top Scenic Banner */}
-            <div className="relative h-64 md:h-72 w-full overflow-hidden">
+        {step === 1 && (
+          <div className="bg-[#F5F2E9] text-[#172B21] rounded-3xl overflow-hidden shadow-2xl border border-white/20">
+            <div className="relative h-52 w-full overflow-hidden">
               <img
                 src="https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1200&q=80"
-                alt="Motorcycles in mountain mist"
+                alt="Ride or Fly Partner Network"
                 className="w-full h-full object-cover"
               />
-              <div className="absolute top-3 left-4">
-                <span className="text-[9px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-black/60 text-white backdrop-blur-sm">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+              <div className="absolute bottom-4 left-6 right-6 text-white">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#D1B77A] font-bold">
                   RIDE OR FLY · PARTNER NETWORK
                 </span>
+                <h1 className="text-2xl md:text-3xl font-serif font-bold mt-1">
+                  Convierte tu pasión en nuevas oportunidades.
+                </h1>
               </div>
             </div>
 
-            {/* Editorial Header */}
-            <div className="p-6 md:p-8 space-y-3 border-b border-[#172B21]/10">
-              <h1 className="text-2xl md:text-3xl font-serif font-bold text-[#172B21] tracking-tight leading-tight">
-                Convierte tu pasión en nuevas oportunidades.
-              </h1>
-              <p className="text-xs md:text-sm text-[#172B21]/75 leading-relaxed font-sans">
-                Crea tu negocio digital, llega a nuevos clientes y administra todo desde un solo lugar.
-              </p>
-            </div>
-
-            {/* Role Selection Grid */}
-            <div className="p-6 md:p-8 space-y-4">
-              <h2 className="text-base font-bold font-serif text-[#172B21]">
-                ¿Cómo quieres formar parte?
-              </h2>
+            <div className="p-6 md:p-8 space-y-5">
+              <div>
+                <h2 className="text-base font-bold font-serif text-[#172B21]">
+                  ¿Cómo quieres formar parte del ecosistema?
+                </h2>
+                <p className="text-xs text-[#172B21]/75 mt-1">
+                  El formulario se adapta automáticamente a tu rol: un piloto ingresa sus licencias y voladeros; un instructor su flota y cursos; una marca su catálogo y envíos.
+                </p>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {roles.map((r) => (
-                  <div
+                {ROLE_CARDS.map((r) => (
+                  <button
                     key={r.id}
-                    onClick={() => handleSelectRole(r.id)}
-                    className="cursor-pointer group rounded-2xl overflow-hidden border border-[#172B21]/15 bg-white shadow-sm hover:shadow-xl hover:border-[#172B21] transition duration-300"
+                    type="button"
+                    onClick={() => handleChooseRole(r.id)}
+                    className="text-left group rounded-2xl overflow-hidden border border-[#172B21]/15 bg-white shadow-sm hover:shadow-xl hover:border-[#172B21] transition"
                   >
-                    <div className="h-32 w-full overflow-hidden relative">
+                    <div className="h-28 w-full overflow-hidden relative">
                       <img
                         src={r.image}
                         alt={r.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                       />
                     </div>
-                    <div className="p-3.5 space-y-0.5">
-                      <h3 className="text-xs font-bold text-[#172B21] group-hover:text-[#20392C] transition">
-                        {r.title}
-                      </h3>
-                      <p className="text-[11px] text-[#172B21]/70 leading-snug">
-                        {r.subtitle}
-                      </p>
+                    <div className="p-3.5 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-extrabold text-[#172B21]">{r.title}</h3>
+                        <ArrowRight className="w-3.5 h-3.5 text-[#172B21]/50 group-hover:translate-x-1 transition" />
+                      </div>
+                      <p className="text-[11px] text-[#172B21]/70 leading-snug">{r.subtitle}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* STEP 2: FULL PROFILE & ROLE-SPECIFIC DETAILS */}
+        {/* ==================================================== */}
+        {step === 2 && selectedRole && (
+          <div className="bg-[#172B21] border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#D1B77A] font-bold">
+                  PASO 2 DE 3 · DATOS ADAPTADOS AL ROL
+                </span>
+                <h2 className="text-xl font-bold font-serif text-white mt-0.5">
+                  Registro Completo: {roleConfig.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="rounded-xl border border-white/15 px-3 py-1.5 text-[11px] text-gray-300 hover:text-white"
+              >
+                Cambiar Rol
+              </button>
+            </div>
+
+            {/* Common Identity */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Nombre Completo *</label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Ej: Daniel Osorio"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white focus:border-[#D1B77A] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Nombre Comercial / Marca / Academia *</label>
+                <input
+                  type="text"
+                  required
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  placeholder="Ej: Sky Antioquia Pro / Andes Gear"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white focus:border-[#D1B77A] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Correo Electrónico *</label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="correo@tunegocio.co"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white focus:border-[#D1B77A] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">WhatsApp Oficial *</label>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+57 300 000 0000"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white focus:border-[#D1B77A] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Ciudad Principal</label>
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Medellín, Bogotá, Bucaramanga..."
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white focus:border-[#D1B77A] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">NIT o Cédula (Para facturación)</label>
+                <input
+                  type="text"
+                  value={taxId}
+                  onChange={(e) => setTaxId(e.target.value)}
+                  placeholder="Ej: 901.234.567-8"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white focus:border-[#D1B77A] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* ROLE-SPECIFIC SECTION */}
+            <div className="rounded-2xl border border-[#D1B77A]/30 bg-black/35 p-5 space-y-4">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-[#D1B77A] font-bold">
+                Información Técnica Específica · {roleConfig.title}
+              </p>
+
+              {selectedRole === "pilot" && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Número de Licencia Piloto Biplaza (FAI / Fedevuelo)</label>
+                      <input
+                        type="text"
+                        value={pilotLicenseNumber}
+                        onChange={(e) => setPilotLicenseNumber(e.target.value)}
+                        placeholder="Ej: FAI-COL-4820"
+                        className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Equipo de Vuelo (Vela, Arnés, Paracaídas)</label>
+                      <input
+                        type="text"
+                        value={gliderEquipment}
+                        onChange={(e) => setGliderEquipment(e.target.value)}
+                        placeholder="Ej: Ozone Magnum 3 + Reserva Beamer + Radio VHF"
+                        className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                      />
                     </div>
                   </div>
+                  <div>
+                    <label className="block mb-2 text-gray-300 font-semibold">Voladeros donde estás autorizado a operar:</label>
+                    <div className="flex flex-wrap gap-2">
+                      {FLYING_SITES_OPTIONS.map((site) => {
+                        const checked = flyingSites.includes(site);
+                        return (
+                          <button
+                            key={site}
+                            type="button"
+                            onClick={() => toggleSite(site)}
+                            className={`rounded-full px-3 py-1.5 text-[11px] font-bold border transition ${
+                              checked
+                                ? "bg-[#88C7A4] text-[#172B21] border-[#88C7A4]"
+                                : "bg-white/5 text-gray-300 border-white/15 hover:bg-white/10"
+                            }`}
+                          >
+                            {checked ? "✓ " : "+ "}
+                            {site}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {selectedRole === "motorcycle_instructor" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Certificación / Años de Experiencia</label>
+                    <input
+                      type="text"
+                      value={instructorCertification}
+                      onChange={(e) => setInstructorCertification(e.target.value)}
+                      placeholder="Ej: Instructor Manejo Defensivo & Off-Road (6 años)"
+                      className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Flota de Motos y Pista Disponible</label>
+                    <input
+                      type="text"
+                      value={motorcyclesFleet}
+                      onChange={(e) => setMotorcyclesFleet(e.target.value)}
+                      placeholder="Ej: 4 motos Honda CB190R + Pista Medellín"
+                      className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {selectedRole === "tour_operator" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Rutas y Regiones que Operas</label>
+                    <input
+                      type="text"
+                      value={tourRoutesOffered}
+                      onChange={(e) => setTourRoutesOffered(e.target.value)}
+                      placeholder="Ej: Eje Cafetero, Tatacoa, Antioquia Off-Road"
+                      className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Capacidad Máxima por Grupo (Motos)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={maxGroupCapacity}
+                      onChange={(e) => setMaxGroupCapacity(Number(e.target.value))}
+                      className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {selectedRole === "brand" && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Categoría de Productos</label>
+                    <input
+                      type="text"
+                      value={brandCategory}
+                      onChange={(e) => setBrandCategory(e.target.value)}
+                      className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Tamaño de Catálogo</label>
+                    <input
+                      type="text"
+                      value={catalogSize}
+                      onChange={(e) => setCatalogSize(e.target.value)}
+                      className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Cobertura de Envíos</label>
+                    <input
+                      type="text"
+                      value={shippingCoverage}
+                      onChange={(e) => setShippingCoverage(e.target.value)}
+                      className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {(selectedRole === "sponsor" || selectedRole === "club") && (
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Descripción de tu Activación / Comunidad</label>
+                  <input
+                    type="text"
+                    value={tourRoutesOffered}
+                    onChange={(e) => setTourRoutesOffered(e.target.value)}
+                    placeholder="Ej: Patrocinio de cascos para alumnos o comunidad de 300 motociclistas"
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                  />
+                </div>
+              )}
+
+              {/* Primary Service / Product Offer */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/10">
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">
+                    {selectedRole === "brand" ? "Producto Estrella Inicial" : "Servicio / Experiencia Principal"}
+                  </label>
+                  <input
+                    type="text"
+                    value={primaryOfferTitle}
+                    onChange={(e) => setPrimaryOfferTitle(e.target.value)}
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Precio Base al Público (COP)</label>
+                  <input
+                    type="number"
+                    min={10000}
+                    step={5000}
+                    value={primaryOfferPriceCop}
+                    onChange={(e) => setPrimaryOfferPriceCop(Number(e.target.value))}
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 font-mono text-[#D1B77A] font-bold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="rounded-full border border-white/15 px-5 py-2.5 text-gray-300 font-semibold hover:bg-white/10"
+              >
+                Atrás
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!fullName.trim() || !businessName.trim() || !email.trim() || !phone.trim()) {
+                    setErrorMsg("Completa los campos marcados con * antes de continuar.");
+                    return;
+                  }
+                  setErrorMsg(null);
+                  setStep(3);
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-[#D1B77A] px-6 py-2.5 font-extrabold text-[#172B21] hover:bg-white transition"
+              >
+                Continuar a Plan, Banco y Documentos <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* STEP 3: PLAN, BANK PAYOUT & DOCUMENTS */}
+        {/* ==================================================== */}
+        {step === 3 && selectedRole && (
+          <form onSubmit={handleSubmitApplication} className="bg-[#172B21] border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 text-xs">
+            <div className="border-b border-white/10 pb-4">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-[#D1B77A] font-bold">
+                PASO 3 DE 3 · CONDICIONES COMERCIALES, LIQUIDACIÓN Y SOPORTES
+              </span>
+              <h2 className="text-xl font-bold font-serif text-white mt-0.5">
+                Plan, Cuenta de Pagos y Documentación Legal
+              </h2>
+            </div>
+
+            {/* Plan Selection */}
+            <div className="space-y-2">
+              <label className="block text-gray-300 font-semibold">Elige tu Plan de Comisiones:</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(selectedRole === "brand"
+                  ? [
+                      { id: "brand_marketplace", name: "Brand Marketplace", fee: "$0 / mes", comm: "12% Mkt · 7% Dir" },
+                      { id: "brand_growth", name: "Brand Growth", fee: "$199.900 / mes", comm: "8% Mkt · 4% Dir" },
+                      { id: "brand_premium", name: "Brand Premium", fee: "$599.900 / mes", comm: "5% Mkt · 2% Dir" },
+                    ]
+                  : [
+                      { id: "partner", name: "Adventure Partner", fee: "$0 / mes", comm: "18% Mkt · 8% Dir" },
+                      { id: "pro", name: "Adventure Pro", fee: "$79.900 / mes", comm: "10% Mkt · 4% Dir" },
+                      { id: "business", name: "Adventure Business", fee: "$249.900 / mes", comm: "6% Mkt · 2% Dir" },
+                    ]
+                ).map((plan) => (
+                  <button
+                    key={plan.id}
+                    type="button"
+                    onClick={() => setSelectedPlan(plan.id as PartnerApplicationRecord["selectedPlan"])}
+                    className={`rounded-2xl border p-4 text-left transition ${
+                      selectedPlan === plan.id
+                        ? "border-[#D1B77A] bg-[#D1B77A]/15"
+                        : "border-white/10 bg-black/35 hover:border-white/30"
+                    }`}
+                  >
+                    <p className="font-bold text-white">{plan.name}</p>
+                    <p className="font-mono text-[#D1B77A] font-bold mt-1">{plan.fee}</p>
+                    <p className="text-[10px] text-gray-300 mt-1">{plan.comm}</p>
+                  </button>
                 ))}
               </div>
             </div>
 
-            {/* Bottom Value Card (Exact Match to Image 8) */}
-            <div className="p-6 pt-0">
-              <div className="rounded-2xl bg-[#172B21] text-[#F5F2E9] p-5 space-y-1.5 shadow-lg">
-                <h3 className="text-sm font-bold font-serif text-white">
-                  Tu negocio. Tu propia página.
-                </h3>
-                <p className="text-[11px] text-gray-300 leading-relaxed font-sans">
-                  Reservas, pagos, clientes, promociones y herramientas profesionales en una sola plataforma.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================== */}
-        {/* STEP 1.5: ROLE-SPECIFIC DESTINATION JOURNEY (SEC 05) */}
-        {/* ==================================================== */}
-        {step === "journey" && selectedRole && (
-          <div className="bg-[#172B21] border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 animate-fadeIn">
-            {(() => {
-              const journey =
-                PARTNER_JOURNEYS[selectedRole] ||
-                PARTNER_JOURNEYS.pilot;
-
-              return (
-                <>
-                  <div className="border-b border-white/10 pb-4">
-                    <button
-                      type="button"
-                      onClick={() => setStep("discovery")}
-                      className="text-xs text-gray-400 hover:text-white flex items-center gap-1 mb-2"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" /> Elegir otro rol
-                    </button>
-                    <span className="text-[10px] font-mono text-[#D1B77A] font-bold uppercase tracking-wider">
-                      RUTA DE INCORPORACIÓN PERSONALIZADA
-                    </span>
-                    <h2 className="text-2xl font-bold font-serif text-white mt-1">
-                      {journey.roleTitle}
-                    </h2>
-                    <p className="text-xs text-gray-300 mt-0.5">
-                      {journey.subtitle}
-                    </p>
-                  </div>
-
-                  {/* Destination Overview Box */}
-                  <div className="rounded-2xl bg-[#20392C] border border-[#D1B77A]/20 p-5 space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-bold text-[#D1B77A] uppercase font-mono">
-                      <Sparkles className="w-4 h-4" /> Destino Final de tu Negocio
-                    </div>
-                    <div className="text-base font-bold text-white">
-                      {journey.destinationTitle}
-                    </div>
-                    <p className="text-xs text-gray-300">
-                      Ruta del portal: <code className="text-[#88C7A4] font-mono">{journey.destinationPage}</code>
-                    </p>
-                  </div>
-
-                  {/* Revenue Streams Box */}
-                  <div className="bg-[#111F18] border border-white/5 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-bold text-white uppercase tracking-wider">
-                      <DollarSign className="w-4 h-4 text-[#88C7A4]" /> Fuentes de Ingresos Habilitadas
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      {journey.revenueStreams.map((rev, idx) => (
-                        <div key={idx} className="flex items-center gap-2 text-gray-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#88C7A4] shrink-0" />
-                          <span>{rev}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Sequential Steps Pipeline */}
-                  <div className="space-y-3">
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider font-mono">
-                      Tus {journey.steps.length} Pasos Hacia la Activación
-                    </div>
-                    <div className="divide-y divide-white/5 bg-[#111F18] border border-white/5 rounded-2xl p-4">
-                      {journey.steps.map((st, idx) => (
-                        <div key={st.id} className="py-2.5 flex items-start gap-3">
-                          <div className="w-6 h-6 rounded-full bg-[#20392C] border border-[#D1B77A]/30 text-[#D1B77A] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 font-mono">
-                            {idx + 1}
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-white">{st.title}</div>
-                            <div className="text-[11px] text-gray-400">{st.description}</div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Advance Button */}
-                  <button
-                    onClick={() => setStep("quickstart")}
-                    className="w-full py-4 rounded-2xl bg-[#D1B77A] hover:bg-[#c4a96b] text-[#172B21] font-bold text-sm shadow-xl transition flex items-center justify-center gap-2"
-                  >
-                    Comenzar mi negocio digital como {journey.roleTitle}
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* ==================================================== */}
-        {/* STEP 2: QUICK START PROFILE FORM (SECTION 09)       */}
-        {/* ==================================================== */}
-        {step === "quickstart" && (
-          <div className="bg-[#172B21] border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 animate-fadeIn">
-            <div className="border-b border-white/10 pb-4">
-              <button
-                type="button"
-                onClick={() => setStep("discovery")}
-                className="text-xs text-gray-400 hover:text-white flex items-center gap-1 mb-2"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> Cambiar rol
-              </button>
-              <span className="text-[10px] font-mono text-[#D1B77A] font-bold uppercase tracking-wider">
-                PASO 01 · REGISTRO RÁPIDO
-              </span>
-              <h2 className="text-xl font-bold font-serif text-white mt-0.5">
-                Configura tu negocio digital
-              </h2>
-            </div>
-
-            <form onSubmit={handleQuickstartSubmit} className="space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Bank Payout Account */}
+            <div className="rounded-2xl border border-white/10 bg-black/35 p-5 space-y-4">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-[#88C7A4] font-bold">
+                Cuenta Bancaria para Recibir Liquidaciones
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-gray-300 mb-1">Nombre Completo</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ej. Capitán Carlos Mendoza"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D1B77A]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-gray-300 mb-1">Nombre de tu Negocio / Marca</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ej. Skyfly San Félix / Cero a Cien"
-                    value={businessName}
-                    onChange={(e) => setBusinessName(e.target.value)}
-                    className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D1B77A]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-gray-300 mb-1">Correo Electrónico</label>
-                  <input
-                    type="email"
-                    required
-                    placeholder="carlos@ejemplo.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D1B77A]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-gray-300 mb-1">Teléfono / WhatsApp</label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="+57 300 123 4567"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D1B77A]"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-gray-300 mb-1">¿Cómo operas tu negocio?</label>
+                  <label className="block mb-1 text-gray-300">Banco</label>
                   <select
-                    value={operatingStructure}
-                    onChange={(e) => setOperatingStructure(e.target.value as any)}
-                    className="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D1B77A]"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
                   >
-                    <option value="independent">Soy profesional independiente (Piloto / Instructor / Guía)</option>
-                    <option value="company">Tengo una empresa legalmente constituida</option>
-                    <option value="academy">Tengo una academia de formación</option>
-                    <option value="represents_brand">Represento una marca o tienda de equipamiento</option>
+                    <option value="Bancolombia">Bancolombia</option>
+                    <option value="Davivienda">Davivienda</option>
+                    <option value="Nequi / Bancolombia">Nequi</option>
+                    <option value="Banco de Bogotá">Banco de Bogotá</option>
+                    <option value="BBVA">BBVA</option>
                   </select>
                 </div>
-              </div>
-
-              <div className="pt-4 border-t border-white/10 flex justify-end">
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 bg-[#D1B77A] text-[#172B21] font-bold text-xs rounded-xl hover:bg-[#c4a96b] transition flex items-center gap-2 shadow-lg"
-                >
-                  Continuar a Calculadora de Rentabilidad <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* ==================================================== */}
-        {/* STEP 3: SMART PLAN RECOMMENDATION (MATCHING IMAGE 5) */}
-        {/* ==================================================== */}
-        {step === "calculator" && (
-          <div className="bg-[#172B21] border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 animate-fadeIn">
-            <div className="border-b border-white/10 pb-4">
-              <button
-                type="button"
-                onClick={() => setStep("quickstart")}
-                className="text-xs text-gray-400 hover:text-white flex items-center gap-1 mb-2"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> Volver a datos
-              </button>
-              <span className="text-[10px] font-mono text-[#88C7A4] font-bold uppercase tracking-wider">
-                PASO 02 · ECONOMÍA DEL PROVEEDOR
-              </span>
-              <h2 className="text-xl font-bold font-serif text-white mt-0.5">
-                ¿Qué membresía es más rentable para ti?
-              </h2>
-              <p className="text-xs text-gray-400 mt-1">
-                La innovación clave de Ride or Fly: comisiones duales (10% en marketplace vs 4% en ventas directas mediante tu propio link).
-              </p>
-            </div>
-
-            {/* Interactive Sliders */}
-            <div className="space-y-4 text-xs">
-              <div className="space-y-1.5">
-                <div className="flex justify-between font-mono">
-                  <span className="text-gray-300">Volumen mensual estimado de reservas:</span>
-                  <span className="text-white font-bold">{formatCop(monthlyVolumeCop)}</span>
-                </div>
-                <input
-                  type="range"
-                  min="500000"
-                  max="12000000"
-                  step="500000"
-                  value={monthlyVolumeCop}
-                  onChange={(e) => setMonthlyVolumeCop(Number(e.target.value))}
-                  className="w-full accent-[#88C7A4]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between font-mono">
-                  <span className="text-gray-300">Ventas mediante tus propios canales / WhatsApp / Instagram:</span>
-                  <span className="text-white font-bold">{Math.round(directRatio * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.10"
-                  max="0.90"
-                  step="0.05"
-                  value={directRatio}
-                  onChange={(e) => setDirectRatio(Number(e.target.value))}
-                  className="w-full accent-[#D1B77A]"
-                />
-              </div>
-            </div>
-
-            {/* Recommendation Result Box (Exact Match to Image 5) */}
-            <div className="p-5 rounded-2xl bg-black/40 border border-[#88C7A4]/50 space-y-3">
-              <span className="text-[10px] font-mono text-gray-400 uppercase font-bold block">
-                PLAN RECOMENDADO BAJO ESTOS SUPUESTOS
-              </span>
-              <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-2xl font-serif font-bold text-white">
-                    {planRecommendation.recommendedPlanName}
-                  </h3>
-                  <div className="text-xs text-gray-300">
-                    Suscripción: {planRecommendation.monthlySubscriptionCop > 0 ? `${formatCop(planRecommendation.monthlySubscriptionCop)} / mes` : "Sin costo fijo mensual"}
-                  </div>
+                  <label className="block mb-1 text-gray-300">Tipo de Cuenta</label>
+                  <select
+                    value={bankAccountType}
+                    onChange={(e) => setBankAccountType(e.target.value as "Ahorros" | "Corriente")}
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white"
+                  >
+                    <option value="Ahorros">Ahorros</option>
+                    <option value="Corriente">Corriente</option>
+                  </select>
                 </div>
-
-                {planRecommendation.monthlySavingsComparedToFreeCop > 0 && (
-                  <div className="text-right">
-                    <span className="text-[10px] font-mono text-gray-400 block">Ahorro mensual potencial:</span>
-                    <span className="text-xl font-mono font-bold text-emerald-400">
-                      +{formatCop(planRecommendation.monthlySavingsComparedToFreeCop)}
-                    </span>
-                  </div>
-                )}
+                <div>
+                  <label className="block mb-1 text-gray-300">Número de Cuenta</label>
+                  <input
+                    type="text"
+                    required
+                    value={bankAccountNumber}
+                    onChange={(e) => setBankAccountNumber(e.target.value)}
+                    placeholder="Ej: 912-000123-44"
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-white font-mono"
+                  />
+                </div>
               </div>
-
-              <p className="text-[11px] text-gray-300 border-t border-white/10 pt-2 leading-relaxed">
-                {planRecommendation.recommendationReason}
-              </p>
             </div>
 
-            <div className="flex justify-end pt-2">
+            {/* Required Documents Upload */}
+            <div className="rounded-2xl border border-white/10 bg-black/35 p-5 space-y-3">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-[#D1B77A] font-bold">
+                Documentos Obligatorios ({roleConfig.title})
+              </p>
+              {roleConfig.requiredDocs.map((docLabel) => (
+                <div
+                  key={docLabel}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/40 p-3"
+                >
+                  <div className="flex items-center gap-2">
+                    <FileCheck className={`w-4 h-4 ${uploadedDocNames[docLabel] ? "text-emerald-400" : "text-gray-400"}`} />
+                    <div>
+                      <p className="font-semibold text-white">{docLabel}</p>
+                      <p className="text-[10px] text-gray-400">
+                        {uploadedDocNames[docLabel]
+                          ? `Adjunto: ${uploadedDocNames[docLabel]}`
+                          : "PDF, JPG o PNG (máx. 10MB)"}
+                      </p>
+                    </div>
+                  </div>
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-[#D1B77A] hover:bg-white/10">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadedDocNames[docLabel] ? "Cambiar archivo" : "Subir archivo"}</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      className="hidden"
+                      onChange={(e) => handleFilePick(docLabel, e.target.files)}
+                    />
+                  </label>
+                </div>
+              ))}
+            </div>
+
+            <label className="flex items-start gap-2.5 text-gray-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                required
+                className="mt-0.5 accent-[#D1B77A]"
+              />
+              <span>
+                Acepto las reglas de seguridad operativa de Ride or Fly, el esquema de comisiones del plan seleccionado y la política de privacidad (Ley 1581).
+              </span>
+            </label>
+
+            <div className="flex justify-between gap-3 pt-2">
               <button
                 type="button"
-                onClick={handleAcceptPlan}
-                className="px-6 py-2.5 bg-[#88C7A4] text-[#172B21] font-bold text-xs rounded-xl hover:bg-[#78b393] transition flex items-center gap-2 shadow-lg"
+                onClick={() => setStep(2)}
+                className="rounded-full border border-white/15 px-5 py-2.5 text-gray-300 font-semibold hover:bg-white/10"
               >
-                Generar mis Herramientas de Venta Directa <ArrowRight className="w-4 h-4" />
+                ← Volver
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-7 py-3 font-extrabold text-[#0a1116] hover:bg-emerald-400 transition shadow-lg disabled:opacity-50"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {submitting ? "Enviando a Super Admin..." : "Enviar Registro Completo a Anita"}
               </button>
             </div>
-          </div>
+          </form>
         )}
 
         {/* ==================================================== */}
-        {/* STEP 4: DIRECT TOOLS & ATTRIBUTION (SECTION 41)     */}
+        {/* STEP 4: SUCCESS & DIRECT LINKS */}
         {/* ==================================================== */}
-        {step === "direct_tools" && (
-          <div className="bg-[#172B21] border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 animate-fadeIn">
-            <div className="border-b border-white/10 pb-4">
-              <button
-                type="button"
-                onClick={() => setStep("calculator")}
-                className="text-xs text-gray-400 hover:text-white flex items-center gap-1 mb-2"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> Volver al comparador
-              </button>
-              <span className="text-[10px] font-mono text-[#D1B77A] font-bold uppercase tracking-wider">
-                PASO 03 · TUS HERRAMIENTAS DIRECTAS
+        {step === 4 && submittedRecord && (
+          <div className="bg-[#172B21] border border-emerald-500/40 rounded-3xl p-8 shadow-2xl text-center space-y-6">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center mx-auto text-emerald-400">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+            <div className="space-y-2">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-300 font-bold">
+                SOLICITUD GUARDADA EN EL SERVIDOR · ID {submittedRecord.id}
               </span>
-              <h2 className="text-xl font-bold font-serif text-white mt-0.5">
-                Tu enlace personalizado y código QR
+              <h2 className="text-2xl font-serif font-bold text-white">
+                ¡Bienvenido, {submittedRecord.businessName}!
               </h2>
-              <p className="text-xs text-gray-400 mt-1">
-                Comparte este enlace en tus redes o WhatsApp. Todas las reservas generadas aquí aplican a la comisión reducida directa del {directTools.directRate * 100}%.
+              <p className="text-xs text-gray-300 max-w-lg mx-auto leading-relaxed">
+                Todos tus datos ({roleConfig.title}), tu oferta inicial (<strong>{submittedRecord.primaryOfferTitle}</strong> por{" "}
+                <strong>{formatCop(submittedRecord.primaryOfferPriceCop)}</strong>) y tus documentos ya aparecen en el{" "}
+                <strong>Centro de Activación de Aliados de Anita</strong> para aprobación inmediata.
               </p>
             </div>
 
-            {/* Direct Booking Link Display */}
-            <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2 text-xs">
-              <span className="text-gray-400 font-mono text-[10px] uppercase font-bold block">
-                TU ENLACE OFICIAL DE RESERVAS DIRECTAS
-              </span>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  readOnly
-                  value={directTools.directUrl}
-                  className="w-full bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-white font-mono text-xs focus:outline-none"
-                />
+            <div className="rounded-2xl bg-black/40 border border-white/10 p-4 text-left space-y-2 max-w-md mx-auto text-xs">
+              <p className="text-[10px] font-mono uppercase text-[#D1B77A] font-bold">Tu enlace de reserva directa (comisión reducida):</p>
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-black/60 px-3 py-2 border border-white/10">
+                <span className="font-mono text-[11px] text-gray-200 truncate">{directBookingUrl}</span>
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(directTools.directUrl);
-                    setCopiedLink(true);
-                    setTimeout(() => setCopiedLink(false), 2000);
+                    navigator.clipboard?.writeText(directBookingUrl);
+                    setCopiedDirectUrl(true);
+                    setTimeout(() => setCopiedDirectUrl(false), 2000);
                   }}
-                  className="px-4 py-2 bg-[#D1B77A] text-[#172B21] font-bold text-xs rounded-xl hover:bg-[#c4a96b] transition shrink-0 flex items-center gap-1.5"
+                  className="text-[#D1B77A] hover:text-white shrink-0"
                 >
-                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedLink ? "Copiado" : "Copiar"}
+                  {copiedDirectUrl ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            {/* QR Code and Widget Snippet */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-2xl bg-black/40 border border-white/10 flex items-center gap-4">
-                <div className="w-16 h-16 rounded-xl bg-white p-2 flex items-center justify-center shrink-0">
-                  <QrCode className="w-12 h-12 text-[#172B21]" />
-                </div>
-                <div>
-                  <div className="font-bold text-white">Código QR para Mostrador</div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">
-                    Imprímelo en tu voladero, pista o tienda para reservas inmediatas.
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-1">
-                <div className="font-bold text-white flex items-center gap-1.5">
-                  <ExternalLink className="w-3.5 h-3.5 text-[#88C7A4]" /> Widget para tu Web
-                </div>
-                <div className="text-[10px] font-mono text-gray-400 truncate bg-black/60 p-2 rounded-lg">
-                  {directTools.embedWidgetSnippet}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-white/10 flex justify-end">
-              <button
-                type="button"
-                onClick={handleCompleteRegistration}
-                className="px-6 py-2.5 bg-emerald-500 text-black font-bold text-xs rounded-xl hover:bg-emerald-400 transition flex items-center gap-2 shadow-lg"
-              >
-                Completar y Abrir Mi Dashboard <CheckCircle2 className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================== */}
-        {/* STEP 5: SUCCESS LAUNCHPAD (SECTION 47)               */}
-        {/* ==================================================== */}
-        {step === "success" && (
-          <div className="bg-[#172B21] border border-[#88C7A4]/40 rounded-3xl p-8 text-center space-y-6 shadow-2xl animate-fadeIn">
-            <div className="w-16 h-16 rounded-full bg-[#88C7A4]/20 border border-[#88C7A4] text-[#88C7A4] flex items-center justify-center mx-auto text-2xl">
-              <Sparkles className="w-8 h-8" />
-            </div>
-
-            <div className="space-y-2 max-w-md mx-auto">
-              <h2 className="text-2xl font-bold font-serif text-white">
-                Tu negocio digital está listo para comenzar.
-              </h2>
-              <p className="text-xs text-gray-300 leading-relaxed font-sans">
-                ¡Felicidades, {fullName || businessName}! Tu cuenta de proveedor ha sido creada y tus herramientas de reserva directa están activadas con la tasa reducida del {directTools.directRate * 100}%.
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
+            <div className="flex flex-wrap justify-center gap-3 pt-2">
               <Link
-                href={selectedRole === "pilot" ? "/pilot" : selectedRole === "motorcycle_instructor" ? "/instructor" : "/explore"}
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#D1B77A] text-[#172B21] font-bold text-xs hover:bg-[#c4a96b] transition shadow-lg text-center"
+                href="/admin/partners"
+                className="inline-flex items-center gap-2 rounded-full bg-[#D1B77A] px-6 py-3 text-xs font-extrabold text-[#172B21] hover:bg-white transition shadow-lg"
               >
-                Abrir Cockpit Operativo
+                <Sparkles className="w-4 h-4" />
+                Ir a Super Admin para Aprobar esta Solicitud →
               </Link>
               <Link
-                href="/explore"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-black/40 border border-white/20 text-white font-bold text-xs hover:bg-black/60 transition text-center"
+                href={roleConfig.destinationRoute}
+                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3 text-xs font-bold text-white hover:bg-white/10 transition"
               >
-                Ver Mi Página en el Marketplace
+                {roleConfig.destinationLabel} <ExternalLink className="w-3.5 h-3.5" />
               </Link>
             </div>
           </div>
         )}
       </main>
     </div>
+  );
+}
+
+export default function PartnerJoinPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#19201E] text-white p-10 text-center text-xs">Cargando Partner Launch Studio...</div>}>
+      <PartnerJoinContent />
+    </Suspense>
   );
 }

@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { formatCop } from "@/lib/domain/types";
+import { OperatorListingManager } from "@/components/ops/OperatorListingManager";
 
 export default function PilotOSCockpitPage() {
   // Turn Queue State
@@ -526,6 +527,11 @@ export default function PilotOSCockpitPage() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* GESTIÓN DE PAQUETES Y SERVICIOS DE VUELO DEL PILOTO */}
+        <div className="mt-8">
+          <OperatorListingManager mode="pilot" ownerName="Capitán Julián Osorio" />
         </div>
       </main>
     </div>

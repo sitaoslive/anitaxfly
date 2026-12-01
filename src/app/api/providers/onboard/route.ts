@@ -1,76 +1,221 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  INITIAL_LIVE_APPLICATIONS,
+  PartnerApplicationRecord,
+  PartnerInviteRecord,
+  PartnerOnboardingRole,
+} from "@/lib/data/live-platform-store";
 
 /* =========================================================================
-   PROVIDER ONBOARDING & TENANT REGISTRATION API
-   Ride or Fly (Adventure OS 2027)
+   UNIVERSAL PARTNER INVITATIONS & ONBOARDING API (GET / POST / PATCH)
+   Ride or Fly — Super Admin Invites + Pilot / Instructor / Brand / Guide Onboarding
    ========================================================================= */
+
+let serverInvites: PartnerInviteRecord[] = [
+  {
+    inviteCode: "INV-PILOT-DEMO1",
+    inviteeName: "Daniel Osorio",
+    businessName: "Vuelos Antioquia Pro",
+    role: "pilot",
+    contactPhone: "+57 310 555 0199",
+    email: "daniel.osorio@skyfly-demo.co",
+    invitedBy: "Anita (Super Admin)",
+    inviteUrl: "/partners/join?invite=INV-PILOT-DEMO1&role=pilot&name=Daniel%20Osorio&business=Vuelos%20Antioquia%20Pro",
+    status: "sent",
+    createdAt: "2026-11-30T14:00:00Z",
+    expiresAt: new Date(Date.now() + 72 * 3600 * 1000).toISOString(),
+  },
+];
+
+let serverApplications: PartnerApplicationRecord[] = [...INITIAL_LIVE_APPLICATIONS];
+
+export async function GET(req: NextRequest) {
+  const inviteCode = req.nextUrl.searchParams.get("invite");
+
+  if (inviteCode) {
+    const invite = serverInvites.find((i) => i.inviteCode === inviteCode) || null;
+    return NextResponse.json({ invite });
+  }
+
+  return NextResponse.json({
+    invites: serverInvites,
+    applications: serverApplications,
+    counts: {
+      totalInvites: serverInvites.length,
+      totalApplications: serverApplications.length,
+      pendingReview: serverApplications.filter((a) => a.status === "under_review").length,
+      approvedActive: serverApplications.filter((a) => a.status === "approved_active").length,
+    },
+  });
+}
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
-    const {
-      providerType,
-      commercialName,
-      contactPerson,
-      email,
-      phone,
-      city,
-      taxId,
-      licenses,
-      soatValid,
-      plan = "free",
-    } = body;
+    // MODE A: Super Admin creates a tokenized invitation link for a Pilot, Instructor, Brand, Guide, or Sponsor
+    if (body.action === "create_invite") {
+      const inviteeName = String(body.inviteeName || "").trim();
+      const businessName = String(body.businessName || "").trim();
+      const role = (body.role || "pilot") as PartnerOnboardingRole;
+      const contactPhone = String(body.contactPhone || "").trim();
+      const email = String(body.email || "").trim();
 
-    if (!providerType || !commercialName || !email || !phone || !city) {
+      if (!inviteeName || (!contactPhone && !email)) {
+        return NextResponse.json(
+          { error: "Nombre y teléfono/correo son obligatorios para generar la invitación." },
+          { status: 400 }
+        );
+      }
+
+      const code = `INV-${role.slice(0, 3).toUpperCase()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+      const params = new URLSearchParams({
+        invite: code,
+        role,
+        name: inviteeName,
+      });
+      if (businessName) params.set("business", businessName);
+      if (email) params.set("email", email);
+      if (contactPhone) params.set("phone", contactPhone);
+
+      const invite: PartnerInviteRecord = {
+        inviteCode: code,
+        inviteeName,
+        businessName: businessName || undefined,
+        role,
+        contactPhone,
+        email,
+        invitedBy: body.invitedBy || "Anita (Super Admin)",
+        inviteUrl: `/partners/join?${params.toString()}`,
+        status: "sent",
+        createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 72 * 3600 * 1000).toISOString(),
+      };
+
+      serverInvites = [invite, ...serverInvites];
+
+      return NextResponse.json({
+        success: true,
+        message: `Invitación generada para ${inviteeName}. Comparte el enlace seguro para que complete todos sus datos.`,
+        invite,
+      });
+    }
+
+    // MODE B: Partner submits full onboarding application (with all role-specific details)
+    const fullName = String(body.fullName || body.contactPerson || "").trim();
+    const businessName = String(body.businessName || body.commercialName || "").trim();
+    const email = String(body.email || "").trim();
+    const phone = String(body.phone || "").trim();
+    const city = String(body.city || "Medellín").trim();
+    const role = (body.role || body.providerType || "pilot") as PartnerOnboardingRole;
+
+    if (!fullName || !businessName || !email || !phone) {
       return NextResponse.json(
-        { error: "Faltan campos obligatorios para el registro del prestador." },
+        { error: "Completa nombre completo, nombre comercial, correo y teléfono." },
         { status: 400 }
       );
     }
 
-    const organizationId = `org-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-    const slug = commercialName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
+    const id = `app-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const now = new Date().toISOString();
 
-    // Asignación de tasa de comisión reglamentaria
-    // 15% para ventas orgánicas del Marketplace · 8% para clientes referidos por el proveedor
-    const commissionRates = {
-      marketplaceOrganicPct: 15.0,
-      providerReferralPct: 8.0,
-    };
-
-    const newProviderRecord = {
-      organizationId,
-      slug,
-      commercialName,
-      contactPerson,
-      providerType,
+    const application: PartnerApplicationRecord = {
+      id,
+      inviteCode: body.inviteCode || undefined,
+      role,
+      fullName,
+      businessName,
       email,
       phone,
       city,
-      taxId: taxId || "En trámite",
-      licenses: licenses || [],
-      soatValid: Boolean(soatValid),
-      plan,
-      commissionRates,
+      taxId: String(body.taxId || "En trámite"),
+      operatingStructure: body.operatingStructure || "independent",
+      pilotLicenseNumber: body.pilotLicenseNumber || undefined,
+      flyingSites: Array.isArray(body.flyingSites) ? body.flyingSites : undefined,
+      gliderEquipment: body.gliderEquipment || undefined,
+      instructorCertification: body.instructorCertification || undefined,
+      motorcyclesFleet: body.motorcyclesFleet || undefined,
+      tourRoutesOffered: body.tourRoutesOffered || undefined,
+      maxGroupCapacity: body.maxGroupCapacity ? Number(body.maxGroupCapacity) : undefined,
+      brandCategory: body.brandCategory || undefined,
+      catalogSize: body.catalogSize || undefined,
+      shippingCoverage: body.shippingCoverage || undefined,
+      primaryOfferTitle: String(body.primaryOfferTitle || "Servicio Principal Ride or Fly"),
+      primaryOfferPriceCop: Number(body.primaryOfferPriceCop) || 250000,
+      selectedPlan: body.selectedPlan || "pro",
+      bankName: String(body.bankName || "Bancolombia"),
+      bankAccountType: body.bankAccountType === "Corriente" ? "Corriente" : "Ahorros",
+      bankAccountNumber: String(body.bankAccountNumber || "Por verificar"),
+      documentsSubmitted: Array.isArray(body.documentsSubmitted) && body.documentsSubmitted.length > 0
+        ? body.documentsSubmitted
+        : [{ name: "Documento de Identidad / RUT", fileName: "doc_adjunto.pdf", status: "uploaded" }],
       status: "under_review",
-      tenantIsolationKey: `tenant_${organizationId}`,
-      createdAt: new Date().toISOString(),
-      auditTrail: "Registro recibido desde Onboarding Wizard v3.0. En espera de aprobación por Super Admin.",
+      createdAt: now,
+      updatedAt: now,
     };
+
+    serverApplications = [application, ...serverApplications];
+
+    // Mark matching invite as completed
+    if (application.inviteCode) {
+      serverInvites = serverInvites.map((inv) =>
+        inv.inviteCode === application.inviteCode ? { ...inv, status: "completed" } : inv
+      );
+    }
 
     return NextResponse.json({
       success: true,
-      message: "Solicitud de afiliación recibida exitosamente.",
-      provider: newProviderRecord,
-      nextStep: "Un oficial de operaciones revisará las pólizas y licencias en un plazo máximo de 24 horas hábiles.",
+      message: "Solicitud completa enviada a Super Admin para revisión y activación.",
+      application,
+      provider: application,
     });
   } catch (error: any) {
     return NextResponse.json(
-      { error: "Error procesando el onboarding del prestador", details: error.message },
+      { error: "Error procesando solicitud de aliado", details: error?.message },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { id, status, reviewNotes, approveDocumentName } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: "ID de solicitud requerido." }, { status: 400 });
+    }
+
+    let updatedRecord: PartnerApplicationRecord | null = null;
+    serverApplications = serverApplications.map((app) => {
+      if (app.id !== id) return app;
+      const nextDocs = approveDocumentName
+        ? app.documentsSubmitted.map((d) =>
+            d.name === approveDocumentName ? { ...d, status: "approved" as const } : d
+          )
+        : app.documentsSubmitted;
+
+      updatedRecord = {
+        ...app,
+        status: status || app.status,
+        reviewNotes: reviewNotes ?? app.reviewNotes,
+        documentsSubmitted: nextDocs,
+        updatedAt: new Date().toISOString(),
+      };
+      return updatedRecord;
+    });
+
+    return NextResponse.json({
+      success: true,
+      application: updatedRecord,
+      message:
+        status === "approved_active"
+          ? "Aliado aprobado y activado en el Marketplace."
+          : "Estado de solicitud actualizado.",
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: "Error actualizando solicitud", details: error?.message },
       { status: 500 }
     );
   }

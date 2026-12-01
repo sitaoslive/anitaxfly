@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   Compass,
@@ -19,17 +19,81 @@ import {
   Flame,
   Check,
   Crown,
+  Store,
+  Award,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
+import { Navbar } from "@/components/design-system/Navbar";
 import { EXPERIENCES_CATALOG } from "@/lib/data/demo-catalog";
+import { INITIAL_TOURS_CATALOG, TourItinerary } from "@/lib/domain/tours-and-upsells";
 import { formatCop } from "@/lib/domain/types";
+import {
+  INITIAL_LIVE_PRODUCTS,
+  INITIAL_LIVE_SPONSORSHIPS,
+  INITIAL_OPS_LISTINGS,
+  LiveBrandProduct,
+  LiveOperationalListing,
+  LiveSponsorshipDeal,
+  STORAGE_KEYS,
+  mergeById,
+  readClientMirror,
+  writeClientMirror,
+} from "@/lib/data/live-platform-store";
 
 export default function ExploreMarketplaceWowPage() {
-  const [universe, setUniverse] = useState<"all" | "ride" | "fly">("all");
+  const [universe, setUniverse] = useState<"all" | "ride" | "fly" | "tours" | "shop">("all");
   const [search, setSearch] = useState("");
   const [selectedCity, setSelectedCity] = useState("all");
   const [compareItems, setCompareItems] = useState<string[]>([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+  const [liveProducts, setLiveProducts] = useState<LiveBrandProduct[]>(INITIAL_LIVE_PRODUCTS);
+  const [liveTours, setLiveTours] = useState<TourItinerary[]>(INITIAL_TOURS_CATALOG);
+  const [liveSponsorships, setLiveSponsorships] = useState<LiveSponsorshipDeal[]>(INITIAL_LIVE_SPONSORSHIPS);
+  const [liveOpsListings, setLiveOpsListings] = useState<LiveOperationalListing[]>(INITIAL_OPS_LISTINGS);
+
+  useEffect(() => {
+    const localProds = readClientMirror<LiveBrandProduct[]>(STORAGE_KEYS.products, INITIAL_LIVE_PRODUCTS);
+    const localTours = readClientMirror<TourItinerary[]>(STORAGE_KEYS.tours, INITIAL_TOURS_CATALOG);
+    const localDeals = readClientMirror<LiveSponsorshipDeal[]>(STORAGE_KEYS.sponsorships, INITIAL_LIVE_SPONSORSHIPS);
+    const localOps = readClientMirror<LiveOperationalListing[]>(STORAGE_KEYS.opsListings, INITIAL_OPS_LISTINGS);
+    setLiveProducts(localProds);
+    setLiveTours(localTours);
+    setLiveSponsorships(localDeals);
+    setLiveOpsListings(localOps);
+
+    fetch("/api/products").then((r) => r.json()).then((d) => {
+      if (Array.isArray(d.products)) {
+        const merged = mergeById(d.products, localProds);
+        setLiveProducts(merged);
+        writeClientMirror(STORAGE_KEYS.products, merged);
+      }
+    }).catch(() => {});
+
+    fetch("/api/tours").then((r) => r.json()).then((d) => {
+      if (Array.isArray(d.tours)) {
+        const merged = mergeById(d.tours, localTours);
+        setLiveTours(merged);
+        writeClientMirror(STORAGE_KEYS.tours, merged);
+      }
+    }).catch(() => {});
+
+    fetch("/api/sponsorships").then((r) => r.json()).then((d) => {
+      if (Array.isArray(d.deals)) {
+        const merged = mergeById(d.deals, localDeals);
+        setLiveSponsorships(merged);
+        writeClientMirror(STORAGE_KEYS.sponsorships, merged);
+      }
+    }).catch(() => {});
+
+    fetch("/api/operations").then((r) => r.json()).then((d) => {
+      if (Array.isArray(d.listings)) {
+        const merged = mergeById(d.listings, localOps);
+        setLiveOpsListings(merged);
+        writeClientMirror(STORAGE_KEYS.opsListings, merged);
+      }
+    }).catch(() => {});
+  }, []);
 
   const toggleCompare = (id: string) => {
     setCompareItems((prev) =>
@@ -60,7 +124,8 @@ export default function ExploreMarketplaceWowPage() {
 
   return (
     <div className="min-h-screen bg-[#0a1116] text-[#F7F9FA] pb-24 font-sans">
-      <DemoDisclaimerStrip context="Ride or Fly Marketplace Storefront · Catálogo Multi-Proveedor, Filtros Reales y Adventure Compare." />
+      <DemoDisclaimerStrip context="Ride or Fly Marketplace Unificado · Experiencias, Tours, Pilotos, Instructores y Productos de Marcas en Vivo." />
+      <Navbar variant="ecosystem" />
 
       {/* Hero Cinematográfico Desktop & Mobile (Image 7) */}
       <section className="relative overflow-hidden border-b border-white/10 bg-[#0c181e] py-14 px-6">
@@ -217,9 +282,32 @@ export default function ExploreMarketplaceWowPage() {
         </div>
       </div>
 
-      {/* Grid del Catálogo */}
-      <div className="mx-auto max-w-5xl px-6 py-8">
-        
+      {/* Grid del Catálogo Unificado */}
+      <div className="mx-auto max-w-5xl px-6 py-8 space-y-12">
+        {/* Vertical Marketplace Selector Tabs */}
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+          {[
+            { id: "all", label: "Todo el Marketplace" },
+            { id: "ride", label: "RIDE · Cursos Moto" },
+            { id: "fly", label: "FLY · Vuelos Parapente" },
+            { id: "tours", label: `Tours Multi-Día (${liveTours.length})` },
+            { id: "shop", label: `Tienda & Marcas (${liveProducts.length})` },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setUniverse(t.id as typeof universe)}
+              className={`rounded-full px-4 py-2 transition ${
+                universe === t.id
+                  ? "bg-[#F2C894] text-[#0a1116] shadow"
+                  : "bg-[#0f1b22] text-gray-300 border border-white/10 hover:text-white"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
         {/* Floating Pill para Adventure Compare */}
         {compareItems.length > 0 && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-[#172B21] border border-[#DCCA8C] rounded-full px-6 py-3 shadow-2xl flex items-center gap-4 text-xs font-bold text-white animate-pulse-glow">
@@ -241,77 +329,222 @@ export default function ExploreMarketplaceWowPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-3xl border border-white/10 bg-[#0f1b22] overflow-hidden flex flex-col justify-between shadow-xl hover:border-white/25 transition duration-300 text-xs group"
-            >
-              <div className="relative h-48 w-full overflow-hidden">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                />
-                <div className="absolute top-3 left-3">
-                  <span className="rounded-full bg-black/60 backdrop-blur-md px-3 py-1 text-[10px] font-bold text-white uppercase tracking-wider">
-                    {item.originTag === "Brief v1.0" ? "Marca Propia" : "Marketplace"}
-                  </span>
-                </div>
-                <div className="absolute top-3 right-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleCompare(item.id)}
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-bold backdrop-blur-md transition ${
-                      compareItems.includes(item.id)
-                        ? "bg-[#DCCA8C] text-[#0a1116]"
-                        : "bg-black/60 text-white hover:bg-black"
-                    }`}
+        {/* EXPERIENCIAS RIDE & FLY */}
+        {(universe === "all" || universe === "ride" || universe === "fly") && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-bold font-serif text-white">Experiencias Oficiales & Aliados</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filtered.map((item) => {
+                const sponsor = liveSponsorships.find(
+                  (s) => s.status === "active" && (s.targetId === item.id || s.targetTitle === item.title)
+                );
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-3xl border border-white/10 bg-[#0f1b22] overflow-hidden flex flex-col justify-between shadow-xl hover:border-white/25 transition duration-300 text-xs group"
                   >
-                    {compareItems.includes(item.id) ? "✓ Comparando" : "+ Comparar"}
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between text-[11px] text-gray-400">
-                    <span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-[#F2C894]" /> {item.city}</span>
-                    <span className="flex items-center gap-1"><Clock className="w-3 h-3 text-[#60BEDA]" /> {item.durationSummary}</span>
-                  </div>
-                  <h3 className="text-base font-bold font-serif text-white mt-1.5">
-                    {item.title}
-                  </h3>
-                  <p className="text-gray-400 line-clamp-2 mt-1 leading-relaxed">
-                    {item.shortTagline}
-                  </p>
-                </div>
-
-                <div className="border-t border-white/10 pt-3 flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] text-gray-400 line-through">
-                        {item.basePriceCop ? formatCop(item.basePriceCop) : ""}
-                      </span>
-                      <span className="font-mono font-bold text-sm text-emerald-400">
-                        {item.basePriceCop ? formatCop(Math.round(item.basePriceCop * 0.9)) : "Por definir"}
-                      </span>
+                    <div className="relative h-48 w-full overflow-hidden">
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                      />
+                      <div className="absolute top-3 left-3 flex flex-col gap-1.5">
+                        <span className="rounded-full bg-black/60 backdrop-blur-md px-3 py-1 text-[10px] font-bold text-white uppercase tracking-wider w-fit">
+                          {item.originTag === "Brief v1.0" ? "Marca Propia" : "Marketplace"}
+                        </span>
+                        {sponsor && (
+                          <span className="rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-extrabold text-[#0a1116] shadow">
+                            🏆 {sponsor.badgeText}
+                          </span>
+                        )}
+                      </div>
+                      <div className="absolute top-3 right-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleCompare(item.id)}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-bold backdrop-blur-md transition ${
+                            compareItems.includes(item.id)
+                              ? "bg-[#DCCA8C] text-[#0a1116]"
+                              : "bg-black/60 text-white hover:bg-black"
+                          }`}
+                        >
+                          {compareItems.includes(item.id) ? "✓ Comparando" : "+ Comparar"}
+                        </button>
+                      </div>
                     </div>
-                    <span className="text-[9px] text-[#D1B77A] font-bold block">
-                      Club member price (10% off)
-                    </span>
+
+                    <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] text-gray-400">
+                          <span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-[#F2C894]" /> {item.city}</span>
+                          <span className="flex items-center gap-1"><Clock className="w-3 h-3 text-[#60BEDA]" /> {item.durationSummary}</span>
+                        </div>
+                        <h3 className="text-base font-bold font-serif text-white mt-1.5">
+                          {item.title}
+                        </h3>
+                        <p className="text-gray-400 line-clamp-2 mt-1 leading-relaxed">
+                          {item.shortTagline}
+                        </p>
+                        {sponsor && (
+                          <p className="mt-2 rounded-lg bg-emerald-950/50 border border-emerald-500/30 px-2.5 py-1 text-[10px] text-emerald-300">
+                            Beneficio {sponsor.sponsorBrandName}: {sponsor.participantPerk}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="border-t border-white/10 pt-3 flex items-center justify-between">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-gray-400 line-through">
+                              {item.basePriceCop ? formatCop(item.basePriceCop) : ""}
+                            </span>
+                            <span className="font-mono font-bold text-sm text-emerald-400">
+                              {item.basePriceCop ? formatCop(Math.round(item.basePriceCop * 0.85)) : "Por definir"}
+                            </span>
+                          </div>
+                          <span className="text-[9px] text-[#D1B77A] font-bold block">
+                            Precio Miembro Club (-15%)
+                          </span>
+                        </div>
+                        <Link
+                          href="/checkout"
+                          className="rounded-full bg-[#172B21] border border-white/15 hover:border-white/35 px-4 py-2 font-bold text-white hover:scale-105 transition"
+                        >
+                          Reservar
+                        </Link>
+                      </div>
+                    </div>
                   </div>
-                  <Link
-                    href={`/${item.brand === "cero-a-cien" ? "cero-a-cien" : "skyfly"}`}
-                    className="rounded-full bg-[#172B21] border border-white/15 hover:border-white/35 px-4 py-2 font-bold text-white hover:scale-105 transition"
+                );
+              })}
+
+              {/* Live Services Published by Pilots & Instructors */}
+              {liveOpsListings
+                .filter(
+                  (op) =>
+                    op.status === "active" &&
+                    (universe === "all" ||
+                      (universe === "fly" && op.ownerRole === "pilot") ||
+                      (universe === "ride" && op.ownerRole === "instructor"))
+                )
+                .map((op) => (
+                  <div
+                    key={op.id}
+                    className="rounded-3xl border border-[#60BEDA]/30 bg-[#0f1b22] p-5 flex flex-col justify-between space-y-3 text-xs shadow-xl"
                   >
-                    Detalle
-                  </Link>
-                </div>
+                    <div className="space-y-1.5">
+                      <span className="rounded-full bg-[#60BEDA]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#60BEDA] uppercase">
+                        {op.ownerRole === "pilot" ? "Piloto Certificado" : "Instructor Certificado"} · {op.ownerName}
+                      </span>
+                      <h3 className="text-base font-bold font-serif text-white">{op.title}</h3>
+                      <p className="text-gray-400 text-[11px]">{op.city} · {op.venue} · {op.duration}</p>
+                      <p className="text-gray-300 text-[11px]">{op.scheduleSummary}</p>
+                    </div>
+                    <div className="border-t border-white/10 pt-3 flex items-center justify-between">
+                      <span className="font-mono font-bold text-sm text-[#F2C894]">{formatCop(op.priceCop)}</span>
+                      <Link href="/checkout" className="rounded-full bg-[#F2C894] px-4 py-2 font-extrabold text-[#0a1116]">
+                        Reservar
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
+        {/* TOURS MULTI-DÍA */}
+        {(universe === "all" || universe === "tours") && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold font-serif text-white">Tours & Expediciones Multi-Día</h2>
+              <Link href="/tours" className="text-xs font-bold text-[#F2C894] hover:underline">
+                Ver todos los itinerarios →
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+              {liveTours.map((tour) => {
+                const sponsor = liveSponsorships.find(
+                  (s) => s.status === "active" && (s.targetId === tour.id || s.targetTitle === tour.title)
+                );
+                return (
+                  <div key={tour.id} className="rounded-3xl border border-white/10 bg-[#0f1b22] overflow-hidden shadow-xl">
+                    <div className="relative h-44 w-full">
+                      <img src={tour.coverImageUrl} alt={tour.title} className="w-full h-full object-cover" />
+                      {sponsor && (
+                        <span className="absolute top-3 left-3 rounded-full bg-emerald-500 px-3 py-1 text-[10px] font-extrabold text-[#0a1116]">
+                          🏆 {sponsor.badgeText}
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-5 space-y-2">
+                      <p className="text-[10px] font-mono text-[#60BEDA] font-bold">
+                        {tour.originCity} → {tour.destinationCity} · {tour.durationDays} Días
+                      </p>
+                      <h3 className="text-base font-bold font-serif text-white">{tour.title}</h3>
+                      <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+                        <span className="font-mono font-bold text-sm text-[#F2C894]">{formatCop(tour.pricePerPaxCop)}</span>
+                        <Link href="/tours" className="rounded-full bg-[#F2C894] px-4 py-2 font-extrabold text-[#0a1116]">
+                          Ver Tour →
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TIENDA OFICIAL DE MARCAS (EN VIVO DESDE BRAND OS) */}
+        {(universe === "all" || universe === "shop") && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-bold font-serif text-white flex items-center gap-2">
+                  <Store className="w-5 h-5 text-[#F2C894]" /> Tienda Oficial & Productos de Marcas
+                </h2>
+                <p className="text-xs text-gray-400">Productos publicados en tiempo real por marcas desde Brand OS.</p>
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <Link href="/brand/dashboard" className="text-[#60BEDA] font-bold hover:underline">
+                  + Publicar en Brand OS
+                </Link>
+                <Link href="/shop" className="rounded-full bg-[#F2C894] px-4 py-1.5 font-extrabold text-[#0a1116]">
+                  Ir a la Tienda Completa →
+                </Link>
               </div>
             </div>
-          ))}
-        </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 text-xs">
+              {liveProducts.map((prod) => (
+                <div key={prod.id} className="rounded-3xl border border-white/10 bg-[#0f1b22] overflow-hidden flex flex-col justify-between shadow-xl">
+                  <div>
+                    <div className="relative h-44 w-full">
+                      <img src={prod.imageUrl} alt={prod.title} className="w-full h-full object-cover" />
+                      <span className="absolute top-3 left-3 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-bold text-[#60BEDA]">
+                        {prod.brandName}
+                      </span>
+                    </div>
+                    <div className="p-4 space-y-1.5">
+                      <h3 className="font-bold text-sm font-serif text-white">{prod.title}</h3>
+                      <p className="text-[11px] text-gray-400 line-clamp-2">{prod.description}</p>
+                    </div>
+                  </div>
+                  <div className="p-4 pt-2 border-t border-white/10 flex items-center justify-between">
+                    <div>
+                      <span className="font-mono font-bold text-sm text-[#F2C894]">{formatCop(prod.priceCop)}</span>
+                      <span className="block text-[10px] text-emerald-300 font-mono">Club: {formatCop(prod.clubPriceCop)}</span>
+                    </div>
+                    <Link href="/shop" className="rounded-full bg-white/10 hover:bg-[#F2C894] hover:text-[#0a1116] px-4 py-2 font-bold text-white transition">
+                      Comprar
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Modal Adventure Compare */}

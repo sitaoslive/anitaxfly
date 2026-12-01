@@ -35,6 +35,7 @@ import {
   calculateProviderUpgradeSavings,
   PROVIDER_PLANS,
 } from "@/lib/domain/revenue-os";
+import { OperatorListingManager } from "@/components/ops/OperatorListingManager";
 
 type ProviderSubTab = "inicio" | "reservas" | "calendario" | "experiencias" | "finanzas" | "membresia" | "equipo";
 
@@ -651,6 +652,13 @@ export default function ProviderDashboardWowPage() {
                 )}
               </div>
             </div>
+          </div>
+        )}
+
+        {/* CONSTRUCTOR DE TOURS MULTI-DÍA PARA GUÍAS Y OPERADORES */}
+        {(tab === "inicio" || tab === "experiencias") && (
+          <div className="mt-8">
+            <OperatorListingManager mode="tour_operator" ownerName={org.commercialName} />
           </div>
         )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   Compass,
@@ -10,7 +10,6 @@ import {
   Wind,
   MapPin,
   Users,
-  ShieldCheck,
   Package,
   ShoppingBag,
   Handshake,
@@ -22,211 +21,345 @@ import {
   Globe,
   Rocket,
   CheckCircle2,
-  AlertTriangle,
   ArrowRight,
-  ArrowLeft,
   Sparkles,
-  DollarSign,
-  Upload,
+  Save,
+  Copy,
   Check,
-  Zap,
-  Sliders,
+  ExternalLink,
+  X,
+  Plus,
   Laptop,
   Smartphone,
-  Tablet,
-  Eye,
-  FileSpreadsheet,
-  Plus,
-  Send,
-  Lock,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
-import { formatCop } from "@/lib/domain/types";
 import {
-  OnboardingSpace,
-  OnboardingModuleId,
-  OnboardingModuleState,
-  calculateOnboardingProgress,
-  createDelegationInvite,
-  DelegationInvite,
-  DelegateRole,
-  extractStructuredCatalogFromText,
-  evaluateContentCompleteness,
-  evaluateDualLaunchGates,
-} from "@/lib/domain/onboarding-engine";
+  DEFAULT_FOUNDER_DATA,
+  FounderOnboardingData,
+  STORAGE_KEYS,
+  readClientMirror,
+  writeClientMirror,
+} from "@/lib/data/live-platform-store";
+
+interface FounderModuleDef {
+  id: string;
+  num: string;
+  title: string;
+  whereItGoes: string;
+  shortDesc: string;
+  deepLink: string;
+  deepLinkLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+  checkComplete: (d: FounderOnboardingData) => boolean;
+}
+
+const FOUNDER_MODULES: FounderModuleDef[] = [
+  {
+    id: "empresa",
+    num: "01",
+    title: "Mi Empresa (Legal & Banco)",
+    whereItGoes: "Aparece en facturas, contratos y liquidaciones Wompi",
+    shortDesc: "Razón social, NIT, RUT y cuenta bancaria principal",
+    deepLink: "/admin/super",
+    deepLinkLabel: "Ver en Super Admin",
+    icon: Building2,
+    checkComplete: (d) => Boolean(d.legalName && d.nit && d.bankAccountNumber),
+  },
+  {
+    id: "marcas",
+    num: "02",
+    title: "Mis Marcas & Identidad",
+    whereItGoes: "Se publica en la Home (/), Cero a Cien y Skyfly",
+    shortDesc: "Nombres, eslóganes, Instagram y WhatsApp oficial",
+    deepLink: "/admin/gateway",
+    deepLinkLabel: "Abrir Gateway CMS",
+    icon: Flag,
+    checkComplete: (d) => Boolean(d.primaryBrandName && d.ceroACienTagline && d.skyflyTagline),
+  },
+  {
+    id: "ride",
+    num: "03",
+    title: "RIDE Studio (Cursos Moto)",
+    whereItGoes: "Se publica en /cero-a-cien y /explore",
+    shortDesc: "Catálogo de cursos de moto, niveles y precios",
+    deepLink: "/admin/super",
+    deepLinkLabel: "Editar Precios en Catálogo",
+    icon: Bike,
+    checkComplete: (d) => Boolean(d.coursesSummary.trim()),
+  },
+  {
+    id: "fly",
+    num: "04",
+    title: "FLY Studio (Vuelos & Voladeros)",
+    whereItGoes: "Se publica en /skyfly y fichas de voladeros",
+    shortDesc: "Vuelos tándem, voladeros habilitados y clima",
+    deepLink: "/admin/voladeros",
+    deepLinkLabel: "Gestionar Voladeros",
+    icon: Wind,
+    checkComplete: (d) => Boolean(d.flightsSummary.trim() && d.voladerosList.trim()),
+  },
+  {
+    id: "tours",
+    num: "05",
+    title: "Tours & Expediciones",
+    whereItGoes: "Se publica en /tours y /explore",
+    shortDesc: "Rutas guiadas de varios días e itinerarios",
+    deepLink: "/tours",
+    deepLinkLabel: "Ver Tours Públicos",
+    icon: MapPin,
+    checkComplete: (d) => Boolean(d.toursSummary.trim()),
+  },
+  {
+    id: "equipo",
+    num: "06",
+    title: "Mi Equipo (Pilotos & Instructores)",
+    whereItGoes: "Habilita accesos a /pilot, /instructor y /admin/partners",
+    shortDesc: "Invitar pilotos, instructores y guías de ruta",
+    deepLink: "/admin/partners",
+    deepLinkLabel: "Invitar y Aprobar Equipo",
+    icon: Users,
+    checkComplete: (d) => d.teamCount > 0,
+  },
+  {
+    id: "recursos",
+    num: "07",
+    title: "Equipos, Motos & Velas",
+    whereItGoes: "Control de capacidad real para evitar dobles reservas",
+    shortDesc: "Flota de motos escuela, velas biplaza y cascos",
+    deepLink: "/instructor",
+    deepLinkLabel: "Ver Flota en Instructor OS",
+    icon: Package,
+    checkComplete: (d) => Boolean(d.fleetSummary.trim()),
+  },
+  {
+    id: "tienda",
+    num: "08",
+    title: "Mi Tienda & Productos de Marcas",
+    whereItGoes: "Se vende en /shop, /explore y la App (/app)",
+    shortDesc: "Activar tienda oficial y catálogo de marcas",
+    deepLink: "/brand/dashboard",
+    deepLinkLabel: "Agregar Productos en Brand OS",
+    icon: ShoppingBag,
+    checkComplete: (d) => d.storeEnabled,
+  },
+  {
+    id: "partners",
+    num: "09",
+    title: "Alianzas, Marcas & Patrocinios",
+    whereItGoes: "Aparece en /sponsorships, /brands y sellos de tours",
+    shortDesc: "Patrocinio de tours, clases y vuelos",
+    deepLink: "/sponsorships",
+    deepLinkLabel: "Abrir Sponsorship Marketplace",
+    icon: Handshake,
+    checkComplete: () => true,
+  },
+  {
+    id: "membresias",
+    num: "10",
+    title: "Ride or Fly Club (Membresías)",
+    whereItGoes: "Se vende en /club y aplica descuento en /checkout",
+    shortDesc: "Tarifa mensual del Club y % de descuento automático",
+    deepLink: "/club",
+    deepLinkLabel: "Ver Página del Club",
+    icon: Crown,
+    checkComplete: (d) => d.clubMonthlyFeeCop > 0 && d.clubDiscountPct > 0,
+  },
+  {
+    id: "comercial",
+    num: "11",
+    title: "Comisiones & Revenue OS",
+    whereItGoes: "Calcula liquidaciones a aliados y sociedad Alpha Vision",
+    shortDesc: "Comisión Marketplace vs Directa y meta COP 60M",
+    deepLink: "/admin/revenue",
+    deepLinkLabel: "Abrir Revenue Studio",
+    icon: Percent,
+    checkComplete: (d) => d.marketplaceCommissionPct > 0,
+  },
+  {
+    id: "legal",
+    num: "12",
+    title: "Legal, Waivers & Salud (Ley 1581)",
+    whereItGoes: "Exigido antes de pagar y en /health-pass y /legal",
+    shortDesc: "Consentimientos informados y correo de privacidad",
+    deepLink: "/admin/legal",
+    deepLinkLabel: "Abrir Legal Center",
+    icon: FileText,
+    checkComplete: (d) => Boolean(d.waiverVersion && d.privacyEmail),
+  },
+  {
+    id: "pagos",
+    num: "13",
+    title: "Pasarelas de Pago (Wompi & Whop)",
+    whereItGoes: "Conecta cobros reales en /checkout y /club",
+    shortDesc: "Estado de llaves Wompi Colombia y Whop Global",
+    deepLink: "/admin/readiness",
+    deepLinkLabel: "Ver Client Readiness",
+    icon: CreditCard,
+    checkComplete: (d) => Boolean(d.wompiMerchantStatus),
+  },
+  {
+    id: "canales",
+    num: "14",
+    title: "WhatsApp, Correo & n8n",
+    whereItGoes: "Envía confirmaciones con QR y alertas de clima",
+    shortDesc: "Conexión Meta WhatsApp Cloud API y automatizaciones",
+    deepLink: "/admin/automatizaciones",
+    deepLinkLabel: "Abrir Automation Center",
+    icon: MessageSquare,
+    checkComplete: (d) => Boolean(d.whatsappOfficial),
+  },
+  {
+    id: "website",
+    num: "15",
+    title: "Website & App CMS",
+    whereItGoes: "Titular principal y experiencia móvil en / y /app",
+    shortDesc: "Personalización visual sin tocar código",
+    deepLink: "/admin/gateway",
+    deepLinkLabel: "Editar Gateway Visual",
+    icon: Globe,
+    checkComplete: (d) => Boolean(d.websiteHeroHeadline),
+  },
+  {
+    id: "lanzamiento",
+    num: "16",
+    title: "Publicación & Go-Live",
+    whereItGoes: "Habilita el paso de Staging a Producción Comercial",
+    shortDesc: "Verificación final de Anita + Alpha Vision",
+    deepLink: "/admin/readiness",
+    deepLinkLabel: "Ver Panel Go-Live",
+    icon: Rocket,
+    checkComplete: (d) => Boolean(d.legalName && d.nit && d.whatsappOfficial),
+  },
+];
 
 export default function FounderBusinessLaunchStudioPage() {
-  const [currentSpace, setCurrentSpace] = useState<OnboardingSpace>("configuracion");
-  const [activeModuleModal, setActiveModuleModal] = useState<OnboardingModuleId | null>(null);
+  const [config, setConfig] = useState<FounderOnboardingData>(DEFAULT_FOUNDER_DATA);
+  const [activeTab, setActiveTab] = useState<"modules" | "delegate" | "preview">("modules");
+  const [editingModuleId, setEditingModuleId] = useState<string>("empresa");
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
 
-  // Assisted Import Modal
-  const [importModalOpen, setImportModalOpen] = useState(false);
-  const [importText, setImportText] = useState("");
-  const [extractedProposals, setExtractedProposals] = useState<any[]>([]);
-
-  // Collaborative Delegation Modal
-  const [delegateModalOpen, setDelegateModalOpen] = useState(false);
-  const [delegateName, setDelegateName] = useState("");
-  const [delegateEmail, setDelegateEmail] = useState("");
-  const [delegateRole, setDelegateRole] = useState<DelegateRole>("accountant");
-  const [delegateModules, setDelegateModules] = useState<OnboardingModuleId[]>(["empresa"]);
-  const [delegations, setDelegations] = useState<DelegationInvite[]>([
-    {
-      inviteId: "inv-01",
-      delegateName: "Dra. Natalia Gómez",
-      delegateEmail: "natalia@asesoresjuridicos.co",
-      delegateRole: "legal_adviser",
-      assignedModules: ["legal"],
-      invitedBy: "Anita (Fundadora)",
-      expiresAt: "2026-12-05T00:00:00Z",
-      status: "pending",
-    },
-    {
-      inviteId: "inv-02",
-      delegateName: "Carlos Restrepo",
-      delegateEmail: "carlos@contadores.co",
-      delegateRole: "accountant",
-      assignedModules: ["empresa", "pagos"],
-      invitedBy: "Anita (Fundadora)",
-      expiresAt: "2026-12-05T00:00:00Z",
-      status: "accepted",
-    },
+  // Team Delegation State
+  const [delegations, setDelegations] = useState([
+    { id: "del-1", name: "Dra. Natalia Gómez", role: "Abogada", module: "12. Legal & Waivers", email: "natalia@juridico.co", status: "Enviado" },
+    { id: "del-2", name: "Carlos Restrepo", role: "Contador", module: "01. Mi Empresa & 13. Pagos", email: "carlos@contadores.co", status: "Completado" },
   ]);
+  const [newDelName, setNewDelName] = useState("");
+  const [newDelEmail, setNewDelEmail] = useState("");
+  const [newDelRole, setNewDelRole] = useState("Contador");
+  const [newDelModule, setNewDelModule] = useState("01. Mi Empresa");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Preview Switcher State
-  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile" | "tablet">("desktop");
-  const [previewPersona, setPreviewPersona] = useState<"guest" | "club_member" | "moto_student" | "fly_customer">("club_member");
-
-  // Dual Launch Gates State
-  const [businessLaunchApproved, setBusinessLaunchApproved] = useState(false);
-  const [technicalGateApproved, setTechnicalGateApproved] = useState(false);
-
-  // Canonical Form Inputs
-  const [legalName, setLegalName] = useState("Ride or Fly S.A.S. (Cero a Cien × Skyfly)");
-  const [nit, setNit] = useState("901.849.201-4");
-  const [bankAccount, setBankAccount] = useState("Bancolombia Ahorros 912-882104-55");
-  const [primaryBrandName, setPrimaryBrandName] = useState("Cero a Cien × Skyfly");
-  const [hasLogo, setHasLogo] = useState(true);
-  const [coursesCount, setCoursesCount] = useState(4);
-  const [flightsCount, setFlightsCount] = useState(3);
-  const [voladerosCount, setVoladerosCount] = useState(3);
-  const [hasLegalConsent, setHasLegalConsent] = useState(true);
-
-  // 16 Business Modules State
-  const [modules, setModules] = useState<Record<OnboardingModuleId, OnboardingModuleState>>({
-    empresa: { id: "empresa", title: "Mi Empresa", category: "core", isMandatory: true, status: "configurado", completionScore: 100 },
-    marcas: { id: "marcas", title: "Mis Marcas", category: "core", isMandatory: true, status: "configurado", completionScore: 100 },
-    ride: { id: "ride", title: "RIDE Studio", category: "operations", isMandatory: true, status: "configurado", completionScore: 100 },
-    fly: { id: "fly", title: "FLY Studio", category: "operations", isMandatory: true, status: "configurado", completionScore: 100 },
-    tours: { id: "tours", title: "Tours & Rutas", category: "operations", isMandatory: false, status: "en_progreso", completionScore: 60 },
-    equipo: { id: "equipo", title: "Mi Equipo", category: "operations", isMandatory: true, status: "en_progreso", completionScore: 75 },
-    recursos: { id: "recursos", title: "Equipos & Motos", category: "operations", isMandatory: false, status: "guardado", completionScore: 50 },
-    tienda: { id: "tienda", title: "Mi Tienda", category: "commercial", isMandatory: false, status: "guardado", completionScore: 40 },
-    partners: { id: "partners", title: "Alianzas & Marcas", category: "commercial", isMandatory: false, status: "guardado", completionScore: 50 },
-    membresias: { id: "membresias", title: "Membresías Club", category: "commercial", isMandatory: true, status: "configurado", completionScore: 100 },
-    comercial: { id: "comercial", title: "Comisiones & Tarifas", category: "commercial", isMandatory: true, status: "aprobado", completionScore: 100 },
-    legal: { id: "legal", title: "Legal & Seguridad", category: "compliance", isMandatory: true, status: "configurado", completionScore: 100 },
-    pagos: { id: "pagos", title: "Mis Pagos", category: "compliance", isMandatory: true, status: "en_progreso", completionScore: 70 },
-    canales: { id: "canales", title: "Canales & WhatsApp", category: "growth", isMandatory: false, status: "guardado", completionScore: 50 },
-    website: { id: "website", title: "Website & App CMS", category: "growth", isMandatory: true, status: "configurado", completionScore: 100 },
-    lanzamiento: { id: "lanzamiento", title: "Centro de Lanzamiento", category: "core", isMandatory: true, status: "pendiente_revision", completionScore: 80 },
-  });
-
-  const progress = useMemo(() => calculateOnboardingProgress(modules), [modules]);
-
-  const completenessAudit = useMemo(() => {
-    return evaluateContentCompleteness({
-      legalName,
-      nit,
-      hasLogo,
-      coursesCount,
-      flightsCount,
-      voladerosCount,
-      hasLegalConsent,
-      hasBankInfo: Boolean(bankAccount),
-    });
-  }, [legalName, nit, hasLogo, coursesCount, flightsCount, voladerosCount, hasLegalConsent, bankAccount]);
-
-  const dualGates = useMemo(() => {
-    return evaluateDualLaunchGates(businessLaunchApproved, technicalGateApproved, completenessAudit.issues);
-  }, [businessLaunchApproved, technicalGateApproved, completenessAudit.issues]);
-
-  const handleRunExtract = () => {
-    if (!importText.trim()) return;
-    const extracted = extractStructuredCatalogFromText(importText);
-    setExtractedProposals(extracted);
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
   };
 
-  const handleMergeProposals = () => {
-    setCoursesCount((prev) => prev + extractedProposals.length);
-    alert(`¡Éxito! Se han incorporado ${extractedProposals.length} servicios al catálogo de Cero a Cien.`);
-    setImportModalOpen(false);
-    setImportText("");
-    setExtractedProposals([]);
+  useEffect(() => {
+    const local = readClientMirror<FounderOnboardingData>(STORAGE_KEYS.founder, DEFAULT_FOUNDER_DATA);
+    setConfig(local);
+    fetch("/api/founder/onboarding")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.config) {
+          const merged = { ...data.config, ...local };
+          setConfig(merged);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const completedCount = useMemo(
+    () => FOUNDER_MODULES.filter((m) => m.checkComplete(config)).length,
+    [config]
+  );
+  const progressPct = Math.round((completedCount / FOUNDER_MODULES.length) * 100);
+
+  const handleSaveConfig = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSaving(true);
+    const updated = { ...config, updatedAt: new Date().toISOString() };
+    setConfig(updated);
+    writeClientMirror(STORAGE_KEYS.founder, updated);
+
+    try {
+      await fetch("/api/founder/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config: updated }),
+      });
+      notify("¡Cambios guardados permanentemente! Tu progreso se sincronizó en toda la plataforma.");
+    } catch {
+      notify("Guardado localmente en tu sesión.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleCreateDelegation = (e: React.FormEvent) => {
+  const handleAddDelegation = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!delegateName || !delegateEmail) return;
-
-    const newInvite = createDelegationInvite(
-      delegateName,
-      delegateEmail,
-      delegateRole,
-      delegateModules,
-      "Anita (Fundadora)"
-    );
-
-    setDelegations((prev) => [...prev, newInvite]);
-    setDelegateModalOpen(false);
-    setDelegateName("");
-    setDelegateEmail("");
-    alert(`Invitación de colaboración segura enviada a ${delegateEmail} con acceso exclusivo a los módulos seleccionados.`);
+    if (!newDelName || !newDelEmail) return;
+    const item = {
+      id: `del-${Date.now()}`,
+      name: newDelName,
+      email: newDelEmail,
+      role: newDelRole,
+      module: newDelModule,
+      status: "Invitación lista",
+    };
+    setDelegations((prev) => [item, ...prev]);
+    setNewDelName("");
+    setNewDelEmail("");
+    notify(`Enlace de delegación creado para ${item.name} (${item.module}).`);
   };
+
+  const activeMod = FOUNDER_MODULES.find((m) => m.id === editingModuleId) || FOUNDER_MODULES[0];
 
   return (
     <div className="min-h-screen bg-[#19201E] text-[#FCFBF7] font-sans pb-24">
-      <DemoDisclaimerStrip context="Founder Business Launch Studio · Ride or Fly × Alpha Vision Method LLC." />
+      <DemoDisclaimerStrip context="Founder Business Launch Studio · Todos los 16 módulos son 100% editables con guardado real." />
 
-      {/* TOP HEADER */}
+      {toast && (
+        <div className="fixed top-4 right-4 z-50 rounded-2xl border border-emerald-500/40 bg-[#172B21] px-5 py-3 text-xs font-bold text-emerald-300 shadow-2xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* Header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#172B21]/95 backdrop-blur-xl px-6 py-4 shadow-xl">
         <div className="mx-auto max-w-7xl flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#D1B77A] text-[#172B21] flex items-center justify-center font-bold text-lg shadow-md border border-[#D1B77A]/40">
+            <div className="w-11 h-11 rounded-2xl bg-[#D1B77A] text-[#172B21] flex items-center justify-center font-bold shadow-md">
               <Compass className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg md:text-xl font-bold font-serif text-white">Founder Launch Studio</h1>
-                <span className="rounded-full bg-[#88C7A4]/20 text-[#88C7A4] border border-[#88C7A4]/30 px-2.5 py-0.5 text-[10px] font-mono font-bold">
-                  {progress.overallPercentage}% COMPLETADO
+                <h1 className="text-lg md:text-xl font-bold font-serif text-white">Founder Launch Studio (Anita)</h1>
+                <span className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-mono font-bold">
+                  {completedCount}/16 LISTOS ({progressPct}%)
                 </span>
               </div>
-              <p className="text-xs text-gray-400">
-                Bienvenida, Anita. Construye el futuro de tu negocio.
+              <p className="text-xs text-gray-300">
+                Haz clic en cualquiera de los 16 bloques a la izquierda para llenar y guardar tus datos reales.
               </p>
             </div>
           </div>
 
-          {/* Quick Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setImportModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-gray-200 hover:text-white hover:border-[#D1B77A] transition flex items-center gap-1.5"
+              onClick={() => handleSaveConfig()}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-[#0a1116] hover:bg-emerald-400 transition"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-[#D1B77A]" /> Importar Todo
-            </button>
-            <button
-              type="button"
-              onClick={() => setDelegateModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-gray-200 hover:text-white hover:border-[#88C7A4] transition flex items-center gap-1.5"
-            >
-              <Users className="w-3.5 h-3.5 text-[#88C7A4]" /> Delegar Tareas
+              <Save className="w-3.5 h-3.5" />
+              {saving ? "Guardando..." : "Guardar Todo"}
             </button>
             <Link
               href="/admin/super"
-              className="px-4 py-2 rounded-xl bg-[#D1B77A] text-[#172B21] font-bold text-xs hover:bg-[#c4a96b] transition flex items-center gap-1.5 shadow-md"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#D1B77A] px-4 py-2 text-xs font-extrabold text-[#172B21] hover:bg-white transition"
             >
               Super Admin <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -234,187 +367,613 @@ export default function FounderBusinessLaunchStudioPage() {
         </div>
       </header>
 
-      {/* 5 PRINCIPAL SPACES TABS (SECTION 06) */}
-      <div className="border-b border-white/10 bg-[#12221A] px-6 py-2">
-        <div className="mx-auto max-w-7xl flex items-center gap-2 overflow-x-auto no-scrollbar">
-          {[
-            { id: "configuracion", label: "Mi Configuración", icon: Sliders, badge: "16 Módulos" },
-            { id: "equipo", label: "Mi Equipo & Delegación", icon: Users, badge: `${delegations.length} Invitados` },
-            { id: "plataforma", label: "Mi Plataforma (Live Preview)", icon: Eye, badge: "Desktop / Móvil" },
-            { id: "alpha_vision", label: "Alpha Vision Progress", icon: Sparkles, badge: "7 Tracks" },
-            { id: "lanzamiento", label: "Mi Lanzamiento (Go-Live)", icon: Rocket, badge: dualGates.canGoLive ? "LISTO" : "PENDIENTE" },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = currentSpace === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setCurrentSpace(tab.id as any)}
-                className={`px-4 py-2 rounded-2xl whitespace-nowrap transition flex items-center gap-2 text-xs font-semibold ${
-                  isActive
-                    ? "bg-[#D1B77A] text-[#172B21] font-bold shadow-lg"
-                    : "bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                  isActive ? "bg-black text-[#D1B77A]" : "bg-black/40 text-gray-400"
-                }`}>
-                  {tab.badge}
-                </span>
-              </button>
-            );
-          })}
+      {/* Tabs */}
+      <div className="border-b border-white/10 bg-[#12221A] px-6 py-2.5">
+        <div className="mx-auto max-w-7xl flex items-center gap-2 overflow-x-auto text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setActiveTab("modules")}
+            className={`rounded-xl px-4 py-2 transition ${
+              activeTab === "modules" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300 hover:text-white"
+            }`}
+          >
+            1. Configurar los 16 Módulos (Interactivo)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("delegate")}
+            className={`rounded-xl px-4 py-2 transition ${
+              activeTab === "delegate" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300 hover:text-white"
+            }`}
+          >
+            2. Delegar a Contador / Abogado / Equipo ({delegations.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("preview")}
+            className={`rounded-xl px-4 py-2 transition ${
+              activeTab === "preview" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300 hover:text-white"
+            }`}
+          >
+            3. Vista Previa en Vivo de Tu Web
+          </button>
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8">
-        {/* ==================================================== */}
-        {/* SPACE 1: MI CONFIGURACIÓN (16 MÓDULOS EMPRESARIALES) */}
-        {/* ==================================================== */}
-        {currentSpace === "configuracion" && (
-          <div className="space-y-8 animate-fadeIn">
-            {/* Banner de bienvenida Anita */}
-            <div className="rounded-3xl border border-[#D1B77A]/30 bg-gradient-to-r from-[#172B21] via-[#20392C] to-[#172B21] p-8 shadow-2xl relative overflow-hidden">
-              <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-[url('https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=800&q=80')] bg-cover bg-center opacity-20 pointer-events-none" />
-              <div className="max-w-2xl space-y-3 relative z-10">
-                <span className="text-[10px] font-mono text-[#D1B77A] uppercase font-bold tracking-widest block">
-                  ADVENTURE OS · FOUNDER EXPERIENCE
-                </span>
-                <h2 className="text-2xl md:text-4xl font-serif font-bold text-white leading-tight">
-                  Bienvenida, Anita. Hoy comenzamos a construir el futuro de tu negocio.
-                </h2>
-                <p className="text-xs md:text-sm text-gray-300 leading-relaxed">
-                  Aquí podrás configurar tus marcas, experiencias, equipo, productos y toda la información necesaria para poner en marcha tu nueva plataforma. Alpha Vision se encargará de acompañarte en la parte tecnológica.
-                </p>
-                <div className="flex items-center gap-3 pt-2">
-                  <span className="text-xs text-[#88C7A4] font-mono flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" /> {progress.mandatoryCompletedCount} de {progress.mandatoryTotalCount} módulos obligatorios listos
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Grid de 16 Módulos */}
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-bold font-serif text-white uppercase tracking-wider">
-                  Módulos de Configuración de Negocio (16)
-                </h3>
-                <span className="text-[11px] font-mono text-gray-400">
-                  Autosave activo · Sincronización continua
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {[
-                  { id: "empresa", title: "01. Mi Empresa", desc: "NIT, RUT y Cuenta Bancaria", icon: Building2, status: modules.empresa.status },
-                  { id: "marcas", title: "02. Mis Marcas", desc: "Cero a Cien, Skyfly y Paleta", icon: Flag, status: modules.marcas.status },
-                  { id: "ride", title: "03. RIDE Studio", desc: "Cursos, motos y pistas", icon: Bike, status: modules.ride.status },
-                  { id: "fly", title: "04. FLY Studio", desc: "Vuelos tándem y voladeros", icon: Wind, status: modules.fly.status },
-                  { id: "tours", title: "05. Tours & Rutas", desc: "Itinerarios y guías de ruta", icon: MapPin, status: modules.tours.status },
-                  { id: "equipo", title: "06. Mi Equipo", desc: "Pilotos FAI e instructores", icon: Users, status: modules.equipo.status },
-                  { id: "recursos", title: "07. Equipos & Motos", desc: "Flota, paracaídas y taller", icon: Package, status: modules.recursos.status },
-                  { id: "tienda", title: "08. Mi Tienda", desc: "Jerseys, cascos y accesorios", icon: ShoppingBag, status: modules.tienda.status },
-                  { id: "partners", title: "09. Alianzas & Marcas", desc: "Concesionarios y marcas", icon: Handshake, status: modules.partners.status },
-                  { id: "membresias", title: "10. Membresías Club", desc: "Explorer $0 y Club $29.900", icon: Crown, status: modules.membresias.status },
-                  { id: "comercial", title: "11. Comisiones", desc: "Take-rate dual (10%/4%)", icon: Percent, status: modules.comercial.status },
-                  { id: "legal", title: "12. Legal & Seguridad", desc: "Términos, Ley 1581 y pólizas", icon: FileText, status: modules.legal.status },
-                  { id: "pagos", title: "13. Mis Pagos", desc: "Wompi, Whop y liquidaciones", icon: CreditCard, status: modules.pagos.status },
-                  { id: "canales", title: "14. Canales", desc: "WhatsApp Oficial y Meta", icon: MessageSquare, status: modules.canales.status },
-                  { id: "website", title: "15. Website & App", desc: "CMS visual y hero media", icon: Globe, status: modules.website.status },
-                  { id: "lanzamiento", title: "16. Lanzamiento", desc: "Auditoría final y Go-Live", icon: Rocket, status: modules.lanzamiento.status },
-                ].map((m) => {
-                  const Icon = m.icon;
-                  const isDone = m.status === "configurado" || m.status === "aprobado";
-                  return (
-                    <div
-                      key={m.id}
-                      onClick={() => setActiveModuleModal(m.id as any)}
-                      className="cursor-pointer group rounded-2xl border border-white/10 bg-[#172B21]/80 hover:bg-[#172B21] hover:border-[#D1B77A] p-4 transition space-y-3 shadow-lg flex flex-col justify-between"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="w-9 h-9 rounded-xl bg-black/40 border border-white/10 flex items-center justify-center text-[#D1B77A] group-hover:scale-105 transition">
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                          isDone
-                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                            : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                        }`}>
-                          {m.status.toUpperCase()}
-                        </span>
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 py-8">
+        {/* TAB 1: SPLIT WORKSPACE (LEFT: 16 MODULES, RIGHT: REAL WORKING EDITOR FOR SELECTED MODULE) */}
+        {activeTab === "modules" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* LEFT: 16 MODULES CHECKLIST */}
+            <div className="lg:col-span-5 space-y-2 max-h-[78vh] overflow-y-auto pr-1">
+              {FOUNDER_MODULES.map((mod) => {
+                const Icon = mod.icon;
+                const isComplete = mod.checkComplete(config);
+                const isSelected = editingModuleId === mod.id;
+                return (
+                  <button
+                    key={mod.id}
+                    type="button"
+                    onClick={() => setEditingModuleId(mod.id)}
+                    className={`w-full text-left rounded-2xl border p-3.5 transition flex items-center justify-between gap-3 ${
+                      isSelected
+                        ? "border-[#D1B77A] bg-[#172B21] shadow-lg"
+                        : "border-white/10 bg-black/30 hover:border-white/25"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        isSelected ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-[#D1B77A]"
+                      }`}>
+                        <Icon className="w-4 h-4" />
                       </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-white group-hover:text-[#D1B77A] transition">{m.title}</h4>
-                        <p className="text-[11px] text-gray-400 mt-0.5 line-clamp-1">{m.desc}</p>
-                      </div>
-                      <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] font-mono text-gray-400 group-hover:text-white">
-                        <span>Configurar</span>
-                        <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-white truncate">
+                          {mod.num}. {mod.title}
+                        </p>
+                        <p className="text-[11px] text-gray-400 truncate">{mod.shortDesc}</p>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
+                      isComplete
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-amber-500/20 text-amber-300"
+                    }`}>
+                      {isComplete ? "LISTO" : "LLENAR"}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+
+            {/* RIGHT: WORKING FORM FOR THE SELECTED MODULE */}
+            <form
+              onSubmit={handleSaveConfig}
+              className="lg:col-span-7 sticky top-24 rounded-3xl border border-[#D1B77A]/35 bg-[#172B21] p-6 sm:p-8 shadow-2xl space-y-6 text-xs"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#D1B77A] font-bold">
+                    MÓDULO {activeMod.num} DE 16 · GUÍA DE QUÉ LLENAR
+                  </span>
+                  <h2 className="text-2xl font-serif font-bold text-white mt-1">{activeMod.title}</h2>
+                  <p className="text-emerald-300 text-[11px] mt-1 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <strong>Dónde se refleja:</strong> {activeMod.whereItGoes}
+                  </p>
+                </div>
+                <Link
+                  href={activeMod.deepLink}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-black/30 px-3.5 py-2 text-[11px] font-bold text-[#D1B77A] hover:bg-black/50"
+                >
+                  {activeMod.deepLinkLabel} <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              {/* DYNAMIC INPUT FIELDS PER MODULE */}
+              <div className="space-y-4">
+                {editingModuleId === "empresa" && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block mb-1 text-gray-300 font-semibold">Razón Social / Empresa *</label>
+                        <input
+                          type="text"
+                          value={config.legalName}
+                          onChange={(e) => setConfig({ ...config, legalName: e.target.value })}
+                          className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block mb-1 text-gray-300 font-semibold">NIT *</label>
+                        <input
+                          type="text"
+                          value={config.nit}
+                          onChange={(e) => setConfig({ ...config, nit: e.target.value })}
+                          className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block mb-1 text-gray-300 font-semibold">Ciudad Sede Principal</label>
+                        <input
+                          type="text"
+                          value={config.cityHQ}
+                          onChange={(e) => setConfig({ ...config, cityHQ: e.target.value })}
+                          className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block mb-1 text-gray-300 font-semibold">Banco Principal</label>
+                        <input
+                          type="text"
+                          value={config.bankName}
+                          onChange={(e) => setConfig({ ...config, bankName: e.target.value })}
+                          className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block mb-1 text-gray-300 font-semibold">Tipo de Cuenta</label>
+                        <select
+                          value={config.bankAccountType}
+                          onChange={(e) => setConfig({ ...config, bankAccountType: e.target.value })}
+                          className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                        >
+                          <option value="Ahorros">Ahorros</option>
+                          <option value="Corriente">Corriente</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block mb-1 text-gray-300 font-semibold">Número de Cuenta Bancaria *</label>
+                        <input
+                          type="text"
+                          value={config.bankAccountNumber}
+                          onChange={(e) => setConfig({ ...config, bankAccountNumber: e.target.value })}
+                          className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white font-mono"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {editingModuleId === "marcas" && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Nombre del Ecosistema</label>
+                      <input
+                        type="text"
+                        value={config.primaryBrandName}
+                        onChange={(e) => setConfig({ ...config, primaryBrandName: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Eslogan Cero a Cien Academy (RIDE)</label>
+                      <input
+                        type="text"
+                        value={config.ceroACienTagline}
+                        onChange={(e) => setConfig({ ...config, ceroACienTagline: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Eslogan Skyfly (FLY)</label>
+                      <input
+                        type="text"
+                        value={config.skyflyTagline}
+                        onChange={(e) => setConfig({ ...config, skyflyTagline: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block mb-1 text-gray-300 font-semibold">Cuentas de Instagram</label>
+                        <input
+                          type="text"
+                          value={config.instagramHandle}
+                          onChange={(e) => setConfig({ ...config, instagramHandle: e.target.value })}
+                          className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block mb-1 text-gray-300 font-semibold">WhatsApp Comercial Oficial</label>
+                        <input
+                          type="text"
+                          value={config.whatsappOfficial}
+                          onChange={(e) => setConfig({ ...config, whatsappOfficial: e.target.value })}
+                          className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {editingModuleId === "ride" && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Cursos de Motociclismo Activos</label>
+                      <textarea
+                        rows={4}
+                        value={config.coursesSummary}
+                        onChange={(e) => setConfig({ ...config, coursesSummary: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                    <p className="text-gray-300">
+                      Para editar precios, fotos, descripciones e inclusiones de cada curso individualmente, abre{" "}
+                      <Link href="/admin/super" className="text-[#D1B77A] underline font-bold">
+                        Super Admin → Catálogo & Imágenes (Editable)
+                      </Link>.
+                    </p>
+                  </div>
+                )}
+
+                {editingModuleId === "fly" && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Paquetes de Vuelo Tándem</label>
+                      <textarea
+                        rows={3}
+                        value={config.flightsSummary}
+                        onChange={(e) => setConfig({ ...config, flightsSummary: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Voladeros Habilitados</label>
+                      <textarea
+                        rows={2}
+                        value={config.voladerosList}
+                        onChange={(e) => setConfig({ ...config, voladerosList: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {editingModuleId === "tours" && (
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Rutas y Expediciones Multi-Día</label>
+                    <textarea
+                      rows={4}
+                      value={config.toursSummary}
+                      onChange={(e) => setConfig({ ...config, toursSummary: e.target.value })}
+                      className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                    />
+                  </div>
+                )}
+
+                {editingModuleId === "equipo" && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Cantidad de Pilotos, Instructores y Guías Activos</label>
+                      <input
+                        type="number"
+                        value={config.teamCount}
+                        onChange={(e) => setConfig({ ...config, teamCount: Number(e.target.value) })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white font-mono"
+                      />
+                    </div>
+                    <div className="rounded-2xl bg-black/35 border border-white/10 p-4 space-y-2">
+                      <p className="font-bold text-white">¿Cómo invitas a tus pilotos, instructores y marcas?</p>
+                      <p className="text-gray-300">
+                        Desde el Centro de Aliados generas un enlace personalizado por WhatsApp para que cada uno suba sus licencias, precios y cuenta bancaria.
+                      </p>
+                      <Link
+                        href="/admin/partners"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#D1B77A] px-4 py-2 font-extrabold text-[#172B21]"
+                      >
+                        Ir a Enviar Invitaciones Ahora →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
+                {editingModuleId === "recursos" && (
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Inventario de Motos Escuela, Velas y Equipamiento</label>
+                    <textarea
+                      rows={4}
+                      value={config.fleetSummary}
+                      onChange={(e) => setConfig({ ...config, fleetSummary: e.target.value })}
+                      className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                    />
+                  </div>
+                )}
+
+                {editingModuleId === "tienda" && (
+                  <div className="space-y-4">
+                    <label className="flex items-center gap-3 rounded-2xl bg-black/35 border border-white/10 p-4 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={config.storeEnabled}
+                        onChange={(e) => setConfig({ ...config, storeEnabled: e.target.checked })}
+                        className="accent-[#D1B77A] w-4 h-4"
+                      />
+                      <div>
+                        <p className="font-bold text-white">Habilitar Tienda Oficial y Productos de Marcas en Web y App</p>
+                        <p className="text-gray-400 text-[11px]">Los productos agregados en Brand OS se venden automáticamente en /shop, /explore y /app.</p>
+                      </div>
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <Link href="/brand/dashboard" className="rounded-full bg-[#D1B77A] px-4 py-2 font-extrabold text-[#172B21]">
+                        Agregar Productos (Brand OS) →
+                      </Link>
+                      <Link href="/shop" className="rounded-full border border-white/20 px-4 py-2 font-bold text-white">
+                        Ver Tienda Pública (/shop)
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
+                {editingModuleId === "partners" && (
+                  <div className="rounded-2xl bg-black/35 border border-white/10 p-5 space-y-3">
+                    <p className="font-bold text-white">Patrocinios por Tour, Clase o Vuelo</p>
+                    <p className="text-gray-300">
+                      Las marcas pueden patrocinar específicamente un tour, una clase de Cero a Cien o un vuelo de Skyfly. Al aprobar el patrocinio, aparece el sello oficial de la marca en esa experiencia.
+                    </p>
+                    <Link href="/sponsorships" className="inline-flex items-center gap-1.5 rounded-full bg-[#D1B77A] px-4 py-2 font-extrabold text-[#172B21]">
+                      Abrir Sponsorship Marketplace →
+                    </Link>
+                  </div>
+                )}
+
+                {editingModuleId === "membresias" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Tarifa Mensual Ride or Fly Club (COP)</label>
+                      <input
+                        type="number"
+                        value={config.clubMonthlyFeeCop}
+                        onChange={(e) => setConfig({ ...config, clubMonthlyFeeCop: Number(e.target.value) })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Descuento Miembros Club (%)</label>
+                      <input
+                        type="number"
+                        value={config.clubDiscountPct}
+                        onChange={(e) => setConfig({ ...config, clubDiscountPct: Number(e.target.value) })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {editingModuleId === "comercial" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Comisión Orgánica Marketplace (%)</label>
+                      <input
+                        type="number"
+                        value={config.marketplaceCommissionPct}
+                        onChange={(e) => setConfig({ ...config, marketplaceCommissionPct: Number(e.target.value) })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Comisión Canal Directo del Aliado (%)</label>
+                      <input
+                        type="number"
+                        value={config.directCommissionPct}
+                        onChange={(e) => setConfig({ ...config, directCommissionPct: Number(e.target.value) })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {editingModuleId === "legal" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Versión de Consentimiento Informado</label>
+                      <input
+                        type="text"
+                        value={config.waiverVersion}
+                        onChange={(e) => setConfig({ ...config, waiverVersion: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Correo de Privacidad (Ley 1581)</label>
+                      <input
+                        type="email"
+                        value={config.privacyEmail}
+                        onChange={(e) => setConfig({ ...config, privacyEmail: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {editingModuleId === "pagos" && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Estado Wompi Colombia</label>
+                      <input
+                        type="text"
+                        value={config.wompiMerchantStatus}
+                        onChange={(e) => setConfig({ ...config, wompiMerchantStatus: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Estado Whop Membresías</label>
+                      <input
+                        type="text"
+                        value={config.whopAccountStatus}
+                        onChange={(e) => setConfig({ ...config, whopAccountStatus: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {editingModuleId === "canales" && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">WhatsApp Business Oficial</label>
+                      <input
+                        type="text"
+                        value={config.whatsappOfficial}
+                        onChange={(e) => setConfig({ ...config, whatsappOfficial: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block mb-1 text-gray-300 font-semibold">Estado Meta Cloud API</label>
+                      <input
+                        type="text"
+                        value={config.metaWabaStatus}
+                        onChange={(e) => setConfig({ ...config, metaWabaStatus: e.target.value })}
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {editingModuleId === "website" && (
+                  <div>
+                    <label className="block mb-1 text-gray-300 font-semibold">Titular Principal de la Portada</label>
+                    <input
+                      type="text"
+                      value={config.websiteHeroHeadline}
+                      onChange={(e) => setConfig({ ...config, websiteHeroHeadline: e.target.value })}
+                      className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-white"
+                    />
+                  </div>
+                )}
+
+                {editingModuleId === "lanzamiento" && (
+                  <div className="rounded-2xl bg-emerald-950/40 border border-emerald-500/35 p-5 space-y-2">
+                    <p className="text-sm font-bold text-emerald-300">
+                      Progreso General de Configuración: {progressPct}% ({completedCount} de 16 módulos listos)
+                    </p>
+                    <p className="text-gray-300">
+                      Cuando estés conforme con todos tus datos, Alpha Vision conecta tus llaves productivas de Wompi, Whop, Supabase y Meta WhatsApp y activa el dominio oficial.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Save & Next Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
+                <span className="text-[11px] font-mono text-gray-400">
+                  Último guardado: {new Date(config.updatedAt).toLocaleTimeString()}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-2.5 font-extrabold text-[#0a1116] hover:bg-emerald-400 transition"
+                  >
+                    <Save className="w-4 h-4" />
+                    Guardar Módulo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const idx = FOUNDER_MODULES.findIndex((m) => m.id === editingModuleId);
+                      const next = FOUNDER_MODULES[(idx + 1) % FOUNDER_MODULES.length];
+                      setEditingModuleId(next.id);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#D1B77A] px-5 py-2.5 font-extrabold text-[#172B21] hover:bg-white transition"
+                  >
+                    Siguiente Módulo <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         )}
 
-        {/* ==================================================== */}
-        {/* SPACE 2: MI EQUIPO & DELEGACIÓN COLABORATIVA         */}
-        {/* ==================================================== */}
-        {currentSpace === "equipo" && (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
+        {/* TAB 2: TEAM DELEGATION */}
+        {activeTab === "delegate" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+            <form onSubmit={handleAddDelegation} className="lg:col-span-5 rounded-3xl border border-white/10 bg-[#172B21] p-6 space-y-4">
+              <h2 className="text-lg font-bold font-serif text-white">Delegar Sección a un Colaborador</h2>
+              <p className="text-gray-300">
+                No tienes que llenar todo sola. Asigna un módulo específico a tu contador, abogado o coordinador.
+              </p>
               <div>
-                <span className="text-[10px] font-mono text-[#88C7A4] font-bold uppercase">
-                  CENTRO DE COLABORACIÓN Y DELEGACIÓN
-                </span>
-                <h2 className="text-xl font-bold font-serif text-white">Equipo e Invitaciones con Acceso Acotado</h2>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Anita no tiene que llenar todo sola. Invita a tu contador, abogado o jefe de pista a completar únicamente su sección.
-                </p>
+                <label className="block mb-1 text-gray-300">Nombre</label>
+                <input
+                  type="text"
+                  required
+                  value={newDelName}
+                  onChange={(e) => setNewDelName(e.target.value)}
+                  placeholder="Ej: María Fernanda (Contadora)"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                />
               </div>
-
-              <button
-                type="button"
-                onClick={() => setDelegateModalOpen(true)}
-                className="px-4 py-2.5 rounded-xl bg-[#88C7A4] text-[#172B21] font-bold text-xs hover:bg-[#78b393] transition flex items-center gap-1.5 self-start md:self-auto shadow-lg"
-              >
-                <Plus className="w-4 h-4" /> Asignar Nueva Tarea
+              <div>
+                <label className="block mb-1 text-gray-300">Correo</label>
+                <input
+                  type="email"
+                  required
+                  value={newDelEmail}
+                  onChange={(e) => setNewDelEmail(e.target.value)}
+                  placeholder="correo@equipo.co"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block mb-1 text-gray-300">Rol</label>
+                  <select
+                    value={newDelRole}
+                    onChange={(e) => setNewDelRole(e.target.value)}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                  >
+                    <option value="Contador">Contador</option>
+                    <option value="Abogado">Abogado</option>
+                    <option value="Jefe de Pista">Jefe de Pista</option>
+                    <option value="Marketing">Marketing</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300">Módulo Asignado</label>
+                  <select
+                    value={newDelModule}
+                    onChange={(e) => setNewDelModule(e.target.value)}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                  >
+                    {FOUNDER_MODULES.map((m) => (
+                      <option key={m.id} value={`${m.num}. ${m.title}`}>
+                        {m.num}. {m.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <button type="submit" className="w-full rounded-full bg-[#D1B77A] py-2.5 font-extrabold text-[#172B21] hover:bg-white">
+                <Plus className="w-4 h-4 inline mr-1" /> Crear Enlace de Delegación
               </button>
-            </div>
+            </form>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {delegations.map((del) => (
-                <div key={del.inviteId} className="p-4 rounded-2xl bg-[#172B21] border border-white/10 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-bold text-white">{del.delegateName}</h4>
-                      <p className="text-[11px] text-gray-400">{del.delegateEmail}</p>
-                    </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
-                      ROL: {del.delegateRole.toUpperCase()}
+            <div className="lg:col-span-7 space-y-3">
+              {delegations.map((d) => (
+                <div key={d.id} className="rounded-2xl border border-white/10 bg-[#172B21] p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-bold text-white">{d.name} · <span className="text-[#D1B77A]">{d.role}</span></p>
+                    <p className="text-gray-400">{d.email} · Módulo: <strong>{d.module}</strong></p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
+                      {d.status}
                     </span>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-black/40 border border-white/5 space-y-1">
-                    <span className="text-[10px] font-mono text-gray-400 block">Módulos Asignados (Acceso Restringido):</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {del.assignedModules.map((mod) => (
-                        <span key={mod} className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/10 text-white">
-                          /{mod}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[10px] text-gray-400 font-mono pt-1">
-                    <span>Expira: {new Date(del.expiresAt).toLocaleDateString()}</span>
-                    <span className="text-emerald-400 font-bold">ESTADO: {del.status.toUpperCase()}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(`https://anitaxfly-phi.vercel.app/onboarding/founder?delegate=${d.id}`);
+                        setCopiedId(d.id);
+                        setTimeout(() => setCopiedId(null), 2000);
+                      }}
+                      className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-white hover:bg-white/20 inline-flex items-center gap-1"
+                    >
+                      {copiedId === d.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      Copiar Link
+                    </button>
                   </div>
                 </div>
               ))}
@@ -422,469 +981,34 @@ export default function FounderBusinessLaunchStudioPage() {
           </div>
         )}
 
-        {/* ==================================================== */}
-        {/* SPACE 3: MI PLATAFORMA (LIVE PREVIEW STUDIO)        */}
-        {/* ==================================================== */}
-        {currentSpace === "plataforma" && (
-          <div className="space-y-6 animate-fadeIn">
-            {/* Toolbar Switcher */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-[#172B21] border border-white/10">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-white">Dispositivo:</span>
-                <div className="flex rounded-xl bg-black/40 p-1 border border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewDevice("desktop")}
-                    className={`p-1.5 rounded-lg text-xs flex items-center gap-1 ${
-                      previewDevice === "desktop" ? "bg-[#D1B77A] text-[#172B21] font-bold" : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    <Laptop className="w-3.5 h-3.5" /> Desktop
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewDevice("tablet")}
-                    className={`p-1.5 rounded-lg text-xs flex items-center gap-1 ${
-                      previewDevice === "tablet" ? "bg-[#D1B77A] text-[#172B21] font-bold" : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    <Tablet className="w-3.5 h-3.5" /> Tablet
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewDevice("mobile")}
-                    className={`p-1.5 rounded-lg text-xs flex items-center gap-1 ${
-                      previewDevice === "mobile" ? "bg-[#D1B77A] text-[#172B21] font-bold" : "text-gray-400 hover:text-white"
-                    }`}
-                  >
-                    <Smartphone className="w-3.5 h-3.5" /> Móvil
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-white">Visualizar como:</span>
-                <select
-                  value={previewPersona}
-                  onChange={(e) => setPreviewPersona(e.target.value as any)}
-                  className="bg-black/40 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#D1B77A]"
-                >
-                  <option value="guest">Visitante no registrado</option>
-                  <option value="club_member">Miembro Ride or Fly Club (Tarifas con descuento)</option>
-                  <option value="moto_student">Estudiante Academia Cero a Cien</option>
-                  <option value="fly_customer">Pasajero Tándem Skyfly</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Embedded Live Preview Container */}
-            <div className={`mx-auto transition-all duration-300 rounded-3xl overflow-hidden border border-white/20 shadow-2xl bg-black ${
-              previewDevice === "mobile"
-                ? "max-w-sm h-[680px]"
-                : previewDevice === "tablet"
-                ? "max-w-2xl h-[700px]"
-                : "w-full h-[720px]"
-            }`}>
-              <iframe
-                src="/explore"
-                title="Live Platform Preview"
-                className="w-full h-full border-none"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================== */}
-        {/* SPACE 4: ALPHA VISION TECHNICAL PROGRESS CENTER      */}
-        {/* ==================================================== */}
-        {currentSpace === "alpha_vision" && (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="border-b border-white/10 pb-4">
-              <span className="text-[10px] font-mono text-indigo-400 font-bold uppercase">
-                CENTRO DE PROGRESO TÉCNICO · ALPHA VISION METHOD LLC
-              </span>
-              <h2 className="text-xl font-bold font-serif text-white">Estado de la Infraestructura en Tiempo Real</h2>
-              <p className="text-xs text-gray-400 mt-0.5">
-                Claridad absoluta entre lo que le corresponde a Anita y lo que Alpha Vision está ejecutando en backend.
-              </p>
-            </div>
-
-            {/* 3 Columns: Mis Pendientes vs Pendientes Alpha Vision vs Terceros */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-              {/* Mis Pendientes (Anita) */}
-              <div className="p-5 rounded-2xl bg-[#172B21] border border-[#88C7A4]/40 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-white flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#88C7A4]" /> Mis Pendientes (Anita)
-                  </h4>
-                  <span className="text-[10px] font-mono text-[#88C7A4] font-bold">1 PENDIENTE</span>
-                </div>
-                <div className="space-y-2">
-                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-white">Confirmar tarifas oficiales</div>
-                      <div className="text-[10px] text-gray-400">Catálogo Cero a Cien ($620k)</div>
-                    </div>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  </div>
-                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-white">Autorizar WhatsApp Business</div>
-                      <div className="text-[10px] text-amber-400">Acceso a Meta Business Manager</div>
-                    </div>
-                    <span className="text-[10px] font-mono text-amber-400">ACCIÓN REQUERIDA</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Pendientes Alpha Vision */}
-              <div className="p-5 rounded-2xl bg-[#172B21] border border-indigo-500/40 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-white flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-indigo-400" /> Alpha Vision Method
-                  </h4>
-                  <span className="text-[10px] font-mono text-indigo-400 font-bold">ACTIVO</span>
-                </div>
-                <div className="space-y-2">
-                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-white">Supabase Migrations</div>
-                      <div className="text-[10px] text-emerald-400">10 Migraciones / 100+ Tablas</div>
-                    </div>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  </div>
-                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-white">Vitest Automated Suites</div>
-                      <div className="text-[10px] text-emerald-400">53 Pruebas 100% Pasadas</div>
-                    </div>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  </div>
-                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-white">Vercel Edge Deployment</div>
-                      <div className="text-[10px] text-emerald-400">89 Rutas Compiladas</div>
-                    </div>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Pendientes de Terceros */}
-              <div className="p-5 rounded-2xl bg-[#172B21] border border-amber-500/40 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-white flex items-center gap-1.5">
-                    <CreditCard className="w-4 h-4 text-amber-400" /> Terceros & Pasarelas
-                  </h4>
-                  <span className="text-[10px] font-mono text-amber-400 font-bold">GATE C</span>
-                </div>
-                <div className="space-y-2">
-                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-white">Wompi Merchant KYC</div>
-                      <div className="text-[10px] text-amber-300">En revisión por Bancolombia</div>
-                    </div>
-                    <span className="text-[10px] font-mono text-gray-400">EN COLA</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-white">Meta WhatsApp WABA</div>
-                      <div className="text-[10px] text-amber-300">Aprobación de plantillas HSM</div>
-                    </div>
-                    <span className="text-[10px] font-mono text-gray-400">EN COLA</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================== */}
-        {/* SPACE 5: MI LANZAMIENTO (GO-LIVE & DUAL GATES)       */}
-        {/* ==================================================== */}
-        {currentSpace === "lanzamiento" && (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="border-b border-white/10 pb-4">
-              <span className="text-[10px] font-mono text-[#D1B77A] font-bold uppercase">
-                CENTRO DE LANZAMIENTO Y APROBACIÓN DE COMPUERTAS
-              </span>
-              <h2 className="text-xl md:text-2xl font-bold font-serif text-white">
-                Tu próxima gran aventura comienza aquí.
-              </h2>
-              <p className="text-xs text-gray-400 mt-0.5">
-                Para activar ventas reales con dinero en vivo, se requiere la doble aprobación: Comercial (Anita) y Técnica (Alpha Vision).
-              </p>
-            </div>
-
-            {/* Content Completeness Guardian Audit */}
-            <div className="p-5 rounded-2xl bg-black/40 border border-white/10 space-y-3">
-              <h4 className="text-xs font-bold text-white flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#88C7A4]" /> Content Completeness Guardian
-              </h4>
-              {completenessAudit.issues.length === 0 ? (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
-                  ¡Excelente! Todos los requisitos obligatorios de contenido de Cero a Cien y Skyfly han sido completados.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {completenessAudit.issues.map((iss, i) => (
-                    <div key={i} className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        {iss.severity === "blocker" ? (
-                          <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
-                        ) : (
-                          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-                        )}
-                        <span className="text-gray-200">{iss.friendlyMessage}</span>
-                      </div>
-                      <Link href={iss.actionRoute} className="text-[10px] font-mono text-[#D1B77A] hover:underline shrink-0">
-                        Completar
-                      </Link>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* DUAL GATES BOX */}
-            <div className="p-6 rounded-3xl bg-[#172B21] border border-[#D1B77A]/40 space-y-6 shadow-2xl">
-              <h3 className="text-sm font-bold font-serif text-white">Compuertas de Lanzamiento a Producción</h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Gate 1: Business Approval Anita */}
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">Compuerta 1: Aprobación Comercial (Anita)</span>
-                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
-                      businessLaunchApproved ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"
-                    }`}>
-                      {businessLaunchApproved ? "APROBADA" : "PENDIENTE"}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-gray-400">
-                    Confirmo que los precios, cursos de Cero a Cien, vuelos de Skyfly y términos comerciales han sido revisados y autorizo su puesta en marcha.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setBusinessLaunchApproved(!businessLaunchApproved)}
-                    className={`w-full py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 ${
-                      businessLaunchApproved
-                        ? "bg-emerald-500 text-black hover:bg-emerald-400"
-                        : "bg-[#D1B77A] text-[#172B21] hover:bg-[#c4a96b]"
-                    }`}
-                  >
-                    {businessLaunchApproved ? "Aprobación Comercial Firmada ✓" : "Firmar Aprobación Comercial"}
-                  </button>
-                </div>
-
-                {/* Gate 2: Alpha Vision Technical Gate */}
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">Compuerta 2: Compuerta Técnica (Alpha Vision)</span>
-                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
-                      technicalGateApproved ? "bg-emerald-500/20 text-emerald-300" : "bg-indigo-500/20 text-indigo-300"
-                    }`}>
-                      {technicalGateApproved ? "CERTIFICADA" : "VERIFICADA PARA STAGING"}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-gray-400">
-                    53 pruebas pasadas, 89 rutas estables, RLS activo y protección de datos de salud en vigor.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setTechnicalGateApproved(!technicalGateApproved)}
-                    className="w-full py-2.5 rounded-xl bg-indigo-500 text-white font-bold text-xs hover:bg-indigo-400 transition"
-                  >
-                    {technicalGateApproved ? "Certificación Técnica Lista ✓" : "Certificar Compuerta Técnica"}
-                  </button>
-                </div>
-              </div>
-
-              {/* Status Banner */}
-              <div className={`p-4 rounded-2xl border flex items-center justify-between ${
-                dualGates.canGoLive
-                  ? "bg-emerald-500/20 border-emerald-500 text-emerald-200"
-                  : "bg-black/60 border-white/10 text-gray-300"
-              }`}>
-                <div>
-                  <div className="font-bold text-sm">
-                    {dualGates.canGoLive ? "¡Plataforma Habilitada para Ventas en Producción!" : "Lanzamiento en Modo Preview Controlado"}
-                  </div>
-                  <div className="text-xs text-gray-400 mt-0.5">
-                    {dualGates.canGoLive
-                      ? "Ambas compuertas han sido firmadas. Las transacciones comerciales reales están activadas."
-                      : "La navegación, catálogo y reservas en staging están activas; pasarelas de dinero en vivo en espera de Gate C."}
-                  </div>
-                </div>
-                {dualGates.canGoLive && (
-                  <Sparkles className="w-6 h-6 text-emerald-400 animate-pulse" />
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ==================================================== */}
-      {/* MODAL: ASSISTED IMPORT (SECTION 08)                  */}
-      {/* ==================================================== */}
-      {importModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#172B21] border border-white/20 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl animate-scaleUp">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-5 h-5 text-[#D1B77A]" />
-                <h3 className="font-serif font-bold text-white text-base">Importar Todo Inteligentemente</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setImportModalOpen(false)}
-                className="text-gray-400 hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-gray-300">
-              Pega aquí el texto de un folleto, PDF o lista de precios. Nuestro motor estructurará las propuestas para que tú solo tengas que confirmar o corregir antes de guardar en el catálogo.
-            </p>
-
-            <textarea
-              rows={4}
-              value={importText}
-              onChange={(e) => setImportText(e.target.value)}
-              placeholder="Ejemplo:
-Experiencia Cero a Cien: $620.000 COP
-Programa Cero a Cien con moto propia: $2.600.000
-Vuelo Panorámico Skyfly San Félix: $240.000"
-              className="w-full bg-black/50 border border-white/15 rounded-2xl p-3 text-xs text-white focus:outline-none focus:border-[#D1B77A] font-mono"
-            />
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={handleRunExtract}
-                className="px-4 py-2 bg-[#D1B77A] text-[#172B21] font-bold text-xs rounded-xl hover:bg-[#c4a96b] transition"
-              >
-                Estructurar y Detectar Precios
-              </button>
-            </div>
-
-            {extractedProposals.length > 0 && (
-              <div className="space-y-3 pt-2 border-t border-white/10">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-white">Servicios Detectados ({extractedProposals.length}):</span>
-                  <span className="text-[10px] text-amber-300 font-mono">Requiere Confirmación</span>
-                </div>
-                <div className="max-h-48 overflow-y-auto space-y-2">
-                  {extractedProposals.map((prop, idx) => (
-                    <div key={idx} className="p-2.5 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between text-xs">
-                      <div>
-                        <div className="font-semibold text-white">{prop.courseName}</div>
-                        <div className="text-[10px] text-gray-400">{prop.durationHours} horas estimadas</div>
-                      </div>
-                      <div className="font-mono font-bold text-[#88C7A4]">
-                        {formatCop(prop.estimatedPriceCop)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+        {/* TAB 3: LIVE PREVIEW */}
+        {activeTab === "preview" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#172B21] p-4 text-xs">
+              <span className="font-bold text-white">Vista Previa Real de tu Marketplace (/explore)</span>
+              <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={handleMergeProposals}
-                  className="w-full py-2.5 bg-emerald-500 text-black font-bold text-xs rounded-xl hover:bg-emerald-400 transition"
+                  onClick={() => setPreviewDevice("desktop")}
+                  className={`rounded-lg px-3 py-1.5 font-bold flex items-center gap-1 ${previewDevice === "desktop" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300"}`}
                 >
-                  Confirmar e Incorporar al Catálogo Oficial
+                  <Laptop className="w-3.5 h-3.5" /> Desktop
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice("mobile")}
+                  className={`rounded-lg px-3 py-1.5 font-bold flex items-center gap-1 ${previewDevice === "mobile" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300"}`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" /> Móvil
                 </button>
               </div>
-            )}
+            </div>
+            <div className={`mx-auto rounded-3xl overflow-hidden border border-white/20 bg-black shadow-2xl ${previewDevice === "mobile" ? "max-w-sm h-[660px]" : "w-full h-[680px]"}`}>
+              <iframe src="/explore" title="Vista Previa Ride or Fly" className="w-full h-full border-none" />
+            </div>
           </div>
-        </div>
-      )}
-
-      {/* ==================================================== */}
-      {/* MODAL: COLLABORATIVE DELEGATION (SECTION 20 & 21)    */}
-      {/* ==================================================== */}
-      {delegateModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <form onSubmit={handleCreateDelegation} className="bg-[#172B21] border border-white/20 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl animate-scaleUp">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-[#88C7A4]" />
-                <h3 className="font-serif font-bold text-white text-base">Delegar Tarea con Acceso Acotado</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDelegateModalOpen(false)}
-                className="text-gray-400 hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-gray-300">
-              La persona invitada recibirá un enlace exclusivo y solo podrá ver y editar los módulos que tú le autorices.
-            </p>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block text-gray-400 mb-1">Nombre Completo</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej. Dr. Andrés Jurado"
-                  value={delegateName}
-                  onChange={(e) => setDelegateName(e.target.value)}
-                  className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#88C7A4]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-gray-400 mb-1">Correo Electrónico</label>
-                <input
-                  type="email"
-                  required
-                  placeholder="andres@ejemplo.com"
-                  value={delegateEmail}
-                  onChange={(e) => setDelegateEmail(e.target.value)}
-                  className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#88C7A4]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-gray-400 mb-1">Rol Operativo</label>
-                <select
-                  value={delegateRole}
-                  onChange={(e) => setDelegateRole(e.target.value as any)}
-                  className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#88C7A4]"
-                >
-                  <option value="accountant">Contador (Módulos Empresa & Pagos)</option>
-                  <option value="legal_adviser">Asesor Jurídico (Módulo Legal & Pólizas)</option>
-                  <option value="academy_manager">Jefe de Academia (Módulo RIDE & Cursos)</option>
-                  <option value="pilot">Piloto Federado (Módulo FLY & Voladeros)</option>
-                  <option value="designer">Diseñador (Módulo Marcas & Website CMS)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
-              <button
-                type="button"
-                onClick={() => setDelegateModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs text-gray-300 hover:text-white"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-[#88C7A4] text-[#172B21] font-bold text-xs hover:bg-[#78b393] transition flex items-center gap-1.5"
-              >
-                <Send className="w-3.5 h-3.5" /> Enviar Invitación
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+        )}
+      </main>
     </div>
   );
 }

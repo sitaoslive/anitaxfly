@@ -42,6 +42,12 @@ import { LaunchControlMaster } from "@/components/admin/LaunchControlMaster";
 import { MasterFlowVisualizer } from "@/components/admin/MasterFlowVisualizer";
 import { SuperAdminCatalogEditor } from "@/components/admin/SuperAdminCatalogEditor";
 import { BusinessStudioOverview } from "@/components/admin/BusinessStudioOverview";
+import {
+  PartnerInviteRecord,
+  STORAGE_KEYS,
+  readClientMirror,
+  writeClientMirror,
+} from "@/lib/data/live-platform-store";
 
 interface QuickCommandItem {
   id: string;
@@ -87,6 +93,7 @@ export default function SuperAdminCommandCenter3Page() {
   const [inviteeRole, setInviteeRole] = useState("pilot");
   const [inviteeContact, setInviteeContact] = useState("");
   const [inviteSuccess, setInviteSuccess] = useState(false);
+  const [generatedInviteUrl, setGeneratedInviteUrl] = useState<string>("");
 
   const [featureFlags, setFeatureFlags] = useState([
     { id: "ff-mv", name: "Motor Multi-Vendor Ride or Fly", enabled: true, desc: "Habilita registros y ventas de pilotos, academias y operadores terceros" },
@@ -258,31 +265,35 @@ export default function SuperAdminCommandCenter3Page() {
 
   const handleSendInvite = async (e: React.FormEvent) => {
     e.preventDefault();
-    setInviteSuccess(true);
+    const mappedRole =
+      inviteeRole === "instructor"
+        ? "motorcycle_instructor"
+        : inviteeRole === "guide"
+          ? "tour_operator"
+          : inviteeRole;
 
     try {
-      await fetch("/api/n8n/dispatch", {
+      const res = await fetch("/api/providers/onboard", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          eventType: "organization.invitation.created",
-          entityId: `inv-${Date.now()}`,
-          data: {
-            inviteeName,
-            inviteeRole,
-            inviteeContact,
-            channel: "whatsapp",
-          },
+          action: "create_invite",
+          inviteeName,
+          role: mappedRole,
+          contactPhone: inviteeContact,
         }),
-      }).catch(() => {});
-    } finally {
-      setTimeout(() => {
-        setQuickInviteModal(false);
-        setInviteSuccess(false);
-        setInviteeName("");
-        setInviteeContact("");
-        alert(`Invitación generada con código seguro enviada a ${inviteeContact} vía WhatsApp.`);
-      }, 1000);
+      });
+      const data = await res.json();
+      if (res.ok && data.invite) {
+        const inv: PartnerInviteRecord = data.invite;
+        const existing = readClientMirror<PartnerInviteRecord[]>(STORAGE_KEYS.invites, []);
+        writeClientMirror(STORAGE_KEYS.invites, [inv, ...existing]);
+        setGeneratedInviteUrl(inv.inviteUrl);
+        setInviteSuccess(true);
+        showToast(`Invitación real generada para ${inviteeName}. Comparte o prueba el enlace ahora.`);
+      }
+    } catch {
+      showToast("Error generando invitación.");
     }
   };
 
@@ -1052,10 +1063,49 @@ export default function SuperAdminCommandCenter3Page() {
                 </button>
               </form>
             ) : (
-              <div className="text-center py-6 space-y-2">
-                <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
-                <p className="font-bold text-white text-sm">¡Invitación Emitida!</p>
-                <p className="text-gray-400 text-xs">Se ha generado un token seguro y enviado por WhatsApp.</p>
+              <div className="space-y-4 py-2">
+                <div className="text-center space-y-1.5">
+                  <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
+                  <p className="font-bold text-white text-sm">¡Enlace de Invitación Listo!</p>
+                  <p className="text-gray-300 text-xs">
+                    Envía este enlace a <strong>{inviteeName}</strong> para que llene sus licencias, precios, cuenta bancaria y documentos:
+                  </p>
+                </div>
+                <div className="rounded-xl bg-black/60 border border-white/15 p-3 font-mono text-[11px] text-[#F2C894] break-all">
+                  {(typeof window !== "undefined" ? window.location.origin : "https://anitaxfly-phi.vercel.app") + generatedInviteUrl}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const full = (typeof window !== "undefined" ? window.location.origin : "https://anitaxfly-phi.vercel.app") + generatedInviteUrl;
+                      navigator.clipboard?.writeText(full);
+                      showToast("Enlace copiado al portapapeles.");
+                    }}
+                    className="rounded-full bg-white/10 py-2.5 font-bold text-white hover:bg-white/20"
+                  >
+                    Copiar Enlace
+                  </button>
+                  <Link
+                    href={generatedInviteUrl || "/partners/join"}
+                    onClick={() => setQuickInviteModal(false)}
+                    className="rounded-full bg-[#F2C894] py-2.5 text-center font-extrabold text-[#0a1116] hover:bg-white"
+                  >
+                    Probar Registro →
+                  </Link>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInviteSuccess(false);
+                    setInviteeName("");
+                    setInviteeContact("");
+                    setGeneratedInviteUrl("");
+                  }}
+                  className="w-full text-center text-[11px] text-gray-400 hover:text-white pt-1"
+                >
+                  + Generar otra invitación
+                </button>
               </div>
             )}
           </div>

@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { formatCop } from "@/lib/domain/types";
+import { OperatorListingManager } from "@/components/ops/OperatorListingManager";
 
 export default function InstructorOSPage() {
   const [attendance, setAttendance] = useState<"pending" | "present" | "absent">("pending");
@@ -336,6 +337,9 @@ export default function InstructorOSPage() {
             </div>
           </div>
         </div>
+
+        {/* GESTIÓN DE CLASES DE MOTO Y CUPOS DEL INSTRUCTOR */}
+        <OperatorListingManager mode="instructor" ownerName="Instructor Mateo Ramírez" />
       </main>
     </div>
   );

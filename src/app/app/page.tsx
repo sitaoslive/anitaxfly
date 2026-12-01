@@ -1,7 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import {
+  INITIAL_LIVE_PRODUCTS,
+  LiveBrandProduct,
+  STORAGE_KEYS,
+  mergeById,
+  readClientMirror,
+  writeClientMirror,
+} from "@/lib/data/live-platform-store";
 import {
   Compass,
   CalendarCheck,
@@ -53,6 +61,22 @@ export default function AuthenticatedCustomerAppPage() {
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotQuery, setCopilotQuery] = useState("");
   const [copilotResponse, setCopilotResponse] = useState<string | null>(null);
+  const [liveProducts, setLiveProducts] = useState<LiveBrandProduct[]>(INITIAL_LIVE_PRODUCTS);
+
+  useEffect(() => {
+    const local = readClientMirror<LiveBrandProduct[]>(STORAGE_KEYS.products, INITIAL_LIVE_PRODUCTS);
+    setLiveProducts(local);
+    fetch("/api/products")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.products)) {
+          const merged = mergeById(d.products, local);
+          setLiveProducts(merged);
+          writeClientMirror(STORAGE_KEYS.products, merged);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const digitalCard = generateDigitalClubCard("Daniel Osorio", "club", 186000);
 
@@ -428,6 +452,39 @@ export default function AuthenticatedCustomerAppPage() {
                 <p className="text-[9px] text-gray-400">Selected training</p>
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* TIENDA DE MARCAS EN VIVO DENTRO DE LA APP DEL CLIENTE */}
+        <div className="px-5 py-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#172B21]">
+              Tienda Oficial &amp; Marcas (En Vivo)
+            </h3>
+            <Link href="/shop" className="text-[11px] font-bold text-[#178FAF] hover:underline">
+              Ver tienda →
+            </Link>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+            {liveProducts.slice(0, 6).map((prod) => (
+              <Link
+                key={prod.id}
+                href="/shop"
+                className="min-w-[165px] max-w-[165px] rounded-2xl bg-white border border-[#DDE7D8] overflow-hidden shadow-sm shrink-0 flex flex-col justify-between"
+              >
+                <div className="h-24 w-full relative">
+                  <img src={prod.imageUrl} alt={prod.title} className="w-full h-full object-cover" />
+                  <span className="absolute top-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[8px] font-bold text-white uppercase">
+                    {prod.brandName}
+                  </span>
+                </div>
+                <div className="p-2.5 space-y-1">
+                  <h4 className="font-bold text-[11px] text-[#19201E] line-clamp-1">{prod.title}</h4>
+                  <p className="text-emerald-700 font-mono font-bold text-xs">{formatCop(prod.clubPriceCop)}</p>
+                  <p className="text-[9px] text-gray-500">Club -15% · Stock {prod.stock}</p>
+                </div>
+              </Link>
+            ))}
           </div>
         </div>
 

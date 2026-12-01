@@ -1,0 +1,413 @@
+/**
+ * RIDE OR FLY — UNIFIED LIVE PLATFORM DATA STORE & SYNC HELPERS
+ * Connects Super Admin, Founder Launch Studio, Partner Onboarding, Brand OS,
+ * Sponsorship Deal Room, Pilot Cockpit, Instructor OS, Tour Guide OS,
+ * Public Shop (/shop), Unified Marketplace (/explore), Tours (/tours), and Client App (/app).
+ */
+
+import { DEMO_COMMERCIAL_PRODUCTS } from "@/lib/domain/commercial-ecosystem";
+import { INITIAL_TOURS_CATALOG, TourItinerary } from "@/lib/domain/tours-and-upsells";
+
+export type PartnerOnboardingRole =
+  | "pilot"
+  | "motorcycle_instructor"
+  | "paragliding_instructor"
+  | "tour_operator"
+  | "brand"
+  | "sponsor"
+  | "club";
+
+export interface PartnerInviteRecord {
+  inviteCode: string;
+  inviteeName: string;
+  businessName?: string;
+  role: PartnerOnboardingRole;
+  contactPhone: string;
+  email: string;
+  invitedBy: string;
+  inviteUrl: string;
+  status: "sent" | "opened" | "completed" | "revoked";
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface PartnerApplicationRecord {
+  id: string;
+  inviteCode?: string;
+  role: PartnerOnboardingRole;
+  fullName: string;
+  businessName: string;
+  email: string;
+  phone: string;
+  city: string;
+  taxId: string; // NIT or Cédula
+  operatingStructure: "independent" | "academy_or_company" | "brand_or_store";
+  // Role-specific details
+  pilotLicenseNumber?: string;
+  flyingSites?: string[];
+  gliderEquipment?: string;
+  instructorCertification?: string;
+  motorcyclesFleet?: string;
+  tourRoutesOffered?: string;
+  maxGroupCapacity?: number;
+  brandCategory?: string;
+  catalogSize?: string;
+  shippingCoverage?: string;
+  // Offer & Commercial
+  primaryOfferTitle: string;
+  primaryOfferPriceCop: number;
+  selectedPlan: "partner" | "pro" | "business" | "brand_marketplace" | "brand_growth" | "brand_premium";
+  // Banking & Docs
+  bankName: string;
+  bankAccountType: "Ahorros" | "Corriente";
+  bankAccountNumber: string;
+  documentsSubmitted: { name: string; fileName: string; status: "uploaded" | "approved" | "rejected" }[];
+  // Workflow status
+  status: "under_review" | "changes_requested" | "approved_active" | "rejected";
+  reviewNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LiveBrandProduct {
+  id: string;
+  brandId: string;
+  brandName: string;
+  title: string;
+  category: "cascos" | "chaquetas" | "guantes" | "accesorios_moto" | "equipo_parapente" | "camaras" | "merch";
+  priceCop: number;
+  clubPriceCop: number;
+  stock: number;
+  variants: string;
+  shippingInfo: string;
+  commissionPct: number;
+  imageUrl: string;
+  description: string;
+  isSponsored?: boolean;
+  status: "published" | "draft" | "out_of_stock";
+  createdAt: string;
+}
+
+export type SponsorshipTargetType = "tour" | "moto_class" | "flight" | "flying_site" | "event";
+
+export interface LiveSponsorshipDeal {
+  id: string;
+  targetType: SponsorshipTargetType;
+  targetId: string;
+  targetTitle: string;
+  targetCity: string;
+  sponsorBrandName: string;
+  sponsorContactName: string;
+  sponsorEmail: string;
+  tier: "title_sponsor" | "gear_sponsor" | "media_sponsor" | "vip_lounge";
+  budgetCop: number;
+  badgeText: string;
+  participantPerk: string;
+  deliverables: string[];
+  status: "proposed" | "active" | "completed" | "rejected";
+  createdAt: string;
+}
+
+export interface LiveOperationalListing {
+  id: string;
+  ownerRole: "pilot" | "instructor" | "tour_operator";
+  ownerName: string;
+  title: string;
+  city: string;
+  venue: string;
+  priceCop: number;
+  duration: string;
+  maxCapacity: number;
+  scheduleSummary: string;
+  equipmentIncluded: string;
+  status: "active" | "paused";
+  createdAt: string;
+}
+
+export interface FounderOnboardingData {
+  // 01 Empresa
+  legalName: string;
+  nit: string;
+  rutFileName: string;
+  bankName: string;
+  bankAccountType: string;
+  bankAccountNumber: string;
+  cityHQ: string;
+  // 02 Marcas
+  primaryBrandName: string;
+  ceroACienTagline: string;
+  skyflyTagline: string;
+  instagramHandle: string;
+  whatsappOfficial: string;
+  brandPrimaryColor: string;
+  // 03-04 Experiencias
+  coursesSummary: string;
+  flightsSummary: string;
+  voladerosList: string;
+  // 05-07 Tours, Equipo & Recursos
+  toursSummary: string;
+  teamCount: number;
+  fleetSummary: string;
+  // 08-11 Tienda, Partners, Membresías & Comisiones
+  storeEnabled: boolean;
+  clubMonthlyFeeCop: number;
+  clubDiscountPct: number;
+  marketplaceCommissionPct: number;
+  directCommissionPct: number;
+  // 12-15 Legal, Pagos, Canales & Website
+  waiverVersion: string;
+  privacyEmail: string;
+  wompiMerchantStatus: string;
+  whopAccountStatus: string;
+  metaWabaStatus: string;
+  websiteHeroHeadline: string;
+  updatedAt: string;
+}
+
+export const DEFAULT_FOUNDER_DATA: FounderOnboardingData = {
+  legalName: "Ride or Fly S.A.S. (Cero a Cien × Skyfly)",
+  nit: "901.849.201-4",
+  rutFileName: "RUT_RideOrFly_2026.pdf",
+  bankName: "Bancolombia",
+  bankAccountType: "Ahorros",
+  bankAccountNumber: "912-882104-55",
+  cityHQ: "Medellín, Antioquia",
+  primaryBrandName: "Cero a Cien Academy × Skyfly",
+  ceroACienTagline: "De cero a dominar dos ruedas con técnica, confianza y comunidad.",
+  skyflyTagline: "Vuelos tándem en parapente en los mejores voladeros de Colombia.",
+  instagramHandle: "@ceroacien.academy · @skyfly.co",
+  whatsappOfficial: "+57 300 000 0000",
+  brandPrimaryColor: "#172B21",
+  coursesSummary: "Experiencia Cero a Cien, Programa Completo 4 Sesiones, Level Up Curvas, Off Road Iniciación",
+  flightsSummary: "Vuelo Tándem San Félix, Vuelo Térmico Sopó, Vuelo Cañón del Chicamocha",
+  voladerosList: "San Félix (Bello), Sopó (Cundinamarca), Chicamocha (Santander), Jericó, Cocorná",
+  toursSummary: "Travesía Cafetera & Vuelo (2 días), Antioquia de la A a la Z (3 días)",
+  teamCount: 13,
+  fleetSummary: "6 Motos Honda CB190R / Yamaha XTZ 150, 8 Velas Tándem certificadas EN-B/FAI, 12 Cascos ECE 22.06",
+  storeEnabled: true,
+  clubMonthlyFeeCop: 29900,
+  clubDiscountPct: 15,
+  marketplaceCommissionPct: 15,
+  directCommissionPct: 8,
+  waiverVersion: "v2.1 · Ley 1581 Colombia + Exoneración Aeronáutica y de Pista",
+  privacyEmail: "legal@rideorfly.co",
+  wompiMerchantStatus: "Sandbox listo · Pendiente llaves Live KYC",
+  whopAccountStatus: "Sandbox listo · Pendiente activación comercial",
+  metaWabaStatus: "Webhook listo · Pendiente WABA Phone ID",
+  websiteHeroHeadline: "RIDE OR FLY — Dos mundos. Una libertad.",
+  updatedAt: new Date().toISOString(),
+};
+
+export const INITIAL_LIVE_PRODUCTS: LiveBrandProduct[] = DEMO_COMMERCIAL_PRODUCTS.map((p) => ({
+  id: p.id,
+  brandId: p.brandId,
+  brandName: p.brandName,
+  title: p.title,
+  category: (p.category as LiveBrandProduct["category"]) || "accesorios_moto",
+  priceCop: p.priceCop,
+  clubPriceCop: Math.round(p.priceCop * 0.85),
+  stock: p.inStock ? 14 : 0,
+  variants: "S, M, L, XL",
+  shippingInfo: "Envío nacional 24-48h con garantía de fábrica",
+  commissionPct: 12,
+  imageUrl: p.imageUrl,
+  description: p.description,
+  isSponsored: p.isSponsored,
+  status: "published",
+  createdAt: "2026-11-25T10:00:00Z",
+}));
+
+export const INITIAL_LIVE_SPONSORSHIPS: LiveSponsorshipDeal[] = [
+  {
+    id: "sp-active-01",
+    targetType: "tour",
+    targetId: INITIAL_TOURS_CATALOG[0]?.id || "tour-antioquia-vuelo",
+    targetTitle: INITIAL_TOURS_CATALOG[0]?.title || "Travesía Antioquia & Vuelo Tándem",
+    targetCity: "Medellín → Jericó",
+    sponsorBrandName: "Royal Enfield Colombia",
+    sponsorContactName: "Camila Duarte",
+    sponsorEmail: "marketing@royalenfield.co",
+    tier: "title_sponsor",
+    budgetCop: 4500000,
+    badgeText: "Patrocinado por Royal Enfield",
+    participantPerk: "Prueba gratuita Himalayan 450 + Kit de hidratación oficial",
+    deliverables: ["Branding oficial en página del Tour", "Logo en camisetas de ruta", "Reel conjunto 4K"],
+    status: "active",
+    createdAt: "2026-11-20T14:00:00Z",
+  },
+  {
+    id: "sp-active-02",
+    targetType: "flight",
+    targetId: "skyfly-san-felix",
+    targetTitle: "Vuelo Tándem Parapente San Félix",
+    targetCity: "Medellín / San Félix",
+    sponsorBrandName: "Insta360 Colombia",
+    sponsorContactName: "Andrés Mejía",
+    sponsorEmail: "alianzas@insta360.co",
+    tier: "media_sponsor",
+    budgetCop: 3200000,
+    badgeText: "Cápsula 4K by Insta360",
+    participantPerk: "Edición vertical 360° de cortesía para miembros del Club",
+    deliverables: ["Sello oficial en cápsulas de video", "Banner en ficha de vuelo", "Mención en Passport"],
+    status: "active",
+    createdAt: "2026-11-22T09:30:00Z",
+  },
+  {
+    id: "sp-proposed-03",
+    targetType: "moto_class",
+    targetId: "experiencia-cero-a-cien",
+    targetTitle: "Experiencia Cero a Cien (Iniciación en Moto)",
+    targetCity: "Medellín",
+    sponsorBrandName: "Motul Colombia",
+    sponsorContactName: "Sebastián Pardo",
+    sponsorEmail: "spardo@motul.co",
+    tier: "gear_sponsor",
+    budgetCop: 2800000,
+    badgeText: "Impulsado por Motul",
+    participantPerk: "Kit de limpieza de casco + 15% OFF en lubricantes",
+    deliverables: ["Presencia en pista escuela", "Banner en checkout del curso", "Muestra en graduación"],
+    status: "proposed",
+    createdAt: "2026-11-29T16:15:00Z",
+  },
+];
+
+export const INITIAL_LIVE_APPLICATIONS: PartnerApplicationRecord[] = [
+  {
+    id: "app-pilot-01",
+    inviteCode: "INV-SKY-2026",
+    role: "pilot",
+    fullName: "Capitán Carlos Mendoza",
+    businessName: "Chicamocha Sky Team",
+    email: "carlos@chicamochasky.co",
+    phone: "+57 315 882 1190",
+    city: "Bucaramanga",
+    taxId: "901.345.211-8",
+    operatingStructure: "independent",
+    pilotLicenseNumber: "FAI-COL-TANDEM-4491",
+    flyingSites: ["Cañón del Chicamocha", "Mesa de los Santos"],
+    gliderEquipment: "Ozone Magnum 3 · Paracaídas Beamer 3 · Radio VHF",
+    primaryOfferTitle: "Vuelo Tándem Cañón del Chicamocha (20 min)",
+    primaryOfferPriceCop: 280000,
+    selectedPlan: "pro",
+    bankName: "Bancolombia",
+    bankAccountType: "Ahorros",
+    bankAccountNumber: "****7742",
+    documentsSubmitted: [
+      { name: "Licencia Piloto Biplaza FAI", fileName: "licencia_fai_mendoza.pdf", status: "uploaded" },
+      { name: "Póliza Responsabilidad Civil", fileName: "poliza_rc_2026.pdf", status: "approved" },
+      { name: "RUT & Certificación Bancaria", fileName: "rut_mendoza.pdf", status: "approved" },
+    ],
+    status: "under_review",
+    createdAt: "2026-11-28T10:00:00Z",
+    updatedAt: "2026-11-28T10:00:00Z",
+  },
+  {
+    id: "app-brand-02",
+    inviteCode: "INV-BRD-2026",
+    role: "brand",
+    fullName: "Laura Vásquez",
+    businessName: "Andes Moto Gear",
+    email: "ventas@andesmotogear.co",
+    phone: "+57 300 441 9920",
+    city: "Medellín",
+    taxId: "900.782.441-2",
+    operatingStructure: "brand_or_store",
+    brandCategory: "Cascos ECE, Chaquetas y Guantes",
+    catalogSize: "45 referencias en stock",
+    shippingCoverage: "Envíos nacionales 24-48h",
+    primaryOfferTitle: "Casco Adventure Carbono ECE 22.06",
+    primaryOfferPriceCop: 980000,
+    selectedPlan: "brand_growth",
+    bankName: "Davivienda",
+    bankAccountType: "Corriente",
+    bankAccountNumber: "****3318",
+    documentsSubmitted: [
+      { name: "Cámara de Comercio y RUT", fileName: "camara_andesgear.pdf", status: "approved" },
+      { name: "Certificación Homologación Cascos", fileName: "ece_cert_2026.pdf", status: "uploaded" },
+    ],
+    status: "under_review",
+    createdAt: "2026-11-29T11:30:00Z",
+    updatedAt: "2026-11-29T11:30:00Z",
+  },
+];
+
+export const INITIAL_OPS_LISTINGS: LiveOperationalListing[] = [
+  {
+    id: "ops-fly-01",
+    ownerRole: "pilot",
+    ownerName: "Capitán Julián Osorio",
+    title: "Vuelo Térmico Atardecer San Félix (25 min + GoPro)",
+    city: "Medellín",
+    venue: "Voladero San Félix",
+    priceCop: 290000,
+    duration: "25 min en aire",
+    maxCapacity: 6,
+    scheduleSummary: "Jue a Dom · 10:00 AM - 4:30 PM",
+    equipmentIncluded: "Vela Ozone Magnum 3, arnés certificado, GoPro 4K",
+    status: "active",
+    createdAt: "2026-11-25T08:00:00Z",
+  },
+  {
+    id: "ops-moto-01",
+    ownerRole: "instructor",
+    ownerName: "Instructor Mateo Ramírez",
+    title: "Clínica Intensiva de Curvas y Frenado de Emergencia",
+    city: "Medellín",
+    venue: "Pista Escuela Cero a Cien",
+    priceCop: 320000,
+    duration: "3.5 horas prácticas",
+    maxCapacity: 6,
+    scheduleSummary: "Sáb y Dom · 8:00 AM y 1:30 PM",
+    equipmentIncluded: "Moto escuela CB190R, casco ECE, chaqueta y guantes",
+    status: "active",
+    createdAt: "2026-11-26T09:00:00Z",
+  },
+];
+
+// Client-side localStorage mirror helpers so live demos survive Vercel serverless cold starts seamlessly
+export const STORAGE_KEYS = {
+  invites: "rof_live_partner_invites_v1",
+  applications: "rof_live_partner_apps_v1",
+  founder: "rof_live_founder_config_v1",
+  products: "rof_live_brand_products_v1",
+  sponsorships: "rof_live_sponsorships_v1",
+  tours: "rof_live_tours_v1",
+  opsListings: "rof_live_ops_listings_v1",
+  cart: "rof_live_shop_cart_v1",
+} as const;
+
+export function readClientMirror<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeClientMirror<T>(key: string, data: T): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function mergeById<T extends { id: string }>(serverList: T[], localList: T[]): T[] {
+  const map = new Map<string, T>();
+  for (const item of serverList) map.set(item.id, item);
+  for (const item of localList) {
+    // Prefer whichever entry is newer if updatedAt/createdAt exists, or local demo additions
+    if (!map.has(item.id)) {
+      map.set(item.id, item);
+    } else {
+      map.set(item.id, item);
+    }
+  }
+  return Array.from(map.values());
+}
+
+export const DEFAULT_TOURS_LIST: TourItinerary[] = [...INITIAL_TOURS_CATALOG];
