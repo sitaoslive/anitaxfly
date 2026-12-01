@@ -51,6 +51,9 @@ import {
   BookOpen,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
+import { SponsorShowcaseBanner } from "@/components/public/SponsorShowcaseBanner";
+import { GlobalDestinationHubSection } from "@/components/public/GlobalDestinationHubSection";
+import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
 import { formatCop } from "@/lib/domain/types";
 import { generateDigitalClubCard } from "@/lib/domain/club-membership";
 
@@ -61,6 +64,7 @@ export default function AuthenticatedCustomerAppPage() {
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotQuery, setCopilotQuery] = useState("");
   const [copilotResponse, setCopilotResponse] = useState<string | null>(null);
+  const [referralCopied, setReferralCopied] = useState(false);
   const [liveProducts, setLiveProducts] = useState<LiveBrandProduct[]>(INITIAL_LIVE_PRODUCTS);
 
   useEffect(() => {
@@ -111,15 +115,12 @@ export default function AuthenticatedCustomerAppPage() {
 
             <nav className="space-y-1 text-xs font-semibold">
               {[
-                { id: "overview", label: "Overview", icon: HomeIcon },
-                { id: "bookings", label: "Bookings", icon: CalendarCheck },
-                { id: "club", label: "Club", icon: Crown, highlight: true },
-                { id: "learning", label: "Learning", icon: GraduationCap },
-                { id: "orders", label: "Orders", icon: ShoppingBag },
-                { id: "passport", label: "Passport", icon: Compass },
-                { id: "favorites", label: "Favorites", icon: Heart },
-                { id: "garage", label: "Garage", icon: Wrench },
-                { id: "settings", label: "Settings", icon: Settings },
+                { id: "overview", label: "Dashboard Principal", icon: HomeIcon },
+                { id: "bookings", label: "Mis Reservas & QR", icon: CalendarCheck },
+                { id: "orders", label: "Tienda & Pedidos", icon: ShoppingBag },
+                { id: "global", label: "Destinos Globales", icon: Compass },
+                { id: "club", label: "Club & Referidos", icon: Crown, highlight: true },
+                { id: "sponsors", label: "Sponsors & Anuncios", icon: Award },
               ].map((item) => {
                 const Icon = item.icon;
                 const active = activeDesktopSection === item.id;
@@ -139,6 +140,17 @@ export default function AuthenticatedCustomerAppPage() {
                   </button>
                 );
               })}
+              <div className="my-2 border-t border-white/10 pt-2 space-y-1">
+                <Link href="/passport" className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-gray-300 hover:bg-white/10 hover:text-white">
+                  <QrCode className="w-4 h-4 text-[#60BEDA]" /> Adventure Passport →
+                </Link>
+                <Link href="/explore" className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-gray-300 hover:bg-white/10 hover:text-white">
+                  <Search className="w-4 h-4 text-[#D1B77A]" /> Marketplace Completo →
+                </Link>
+                <Link href="/partners/join" className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-emerald-300 hover:bg-white/10">
+                  <Users className="w-4 h-4" /> Únete como Piloto/Marca →
+                </Link>
+              </div>
             </nav>
           </div>
 
@@ -158,123 +170,201 @@ export default function AuthenticatedCustomerAppPage() {
           </div>
         </aside>
 
-        {/* CONTENIDO PRINCIPAL ESCRITORIO (IMAGE 8) */}
-        <main className="flex-1 p-8 space-y-6 overflow-y-auto max-w-5xl">
-          <div className="flex justify-between items-center border-b border-white/10 pb-4">
+        {/* CONTENIDO PRINCIPAL DESKTOP WEB APP */}
+        <main className="flex-1 p-8 space-y-6 overflow-y-auto max-w-6xl">
+          <div className="flex flex-wrap justify-between items-center gap-3 border-b border-white/10 pb-4">
             <div>
               <span className="text-[10px] font-mono text-[#D1B77A] uppercase font-bold tracking-wider">
-                Personal Adventure Headquarters
+                Ride or Fly · Desktop Web App (Global Client HQ)
               </span>
               <h1 className="text-2xl font-bold font-serif text-white mt-0.5">
                 Bienvenido, {digitalCard.memberName}
               </h1>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/checkout"
+                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] text-xs font-extrabold shadow-lg hover:bg-white transition"
+              >
+                + Nueva Reserva
+              </Link>
+              <Link
+                href="/advertise"
+                className="px-4 py-2 rounded-full border border-[#D1B77A]/40 bg-[#D1B77A]/10 text-xs font-bold text-[#D1B77A] hover:bg-[#D1B77A] hover:text-[#0a1116] transition"
+              >
+                Anunciar / Patrocinar
+              </Link>
               <Link
                 href="/explore"
                 className="px-4 py-2 rounded-full border border-white/20 text-xs font-bold text-white hover:bg-white/10 transition"
               >
-                Explorar Catálogo
-              </Link>
-              <Link
-                href="/club"
-                className="px-4 py-2 rounded-full bg-[#D1B77A] text-[#19201E] text-xs font-extrabold shadow-lg hover:bg-white transition"
-              >
-                Beneficios Club
+                Explorar Marketplace
               </Link>
             </div>
           </div>
 
-          {/* TARJETA 1: YOUR CLUB MEMBERSHIP ($186.000 SAVINGS THIS YEAR - EXACT MATCH IMAGE 8) */}
-          <div className="rounded-3xl border border-[#D1B77A]/30 bg-gradient-to-r from-[#172B21] via-[#1f382a] to-[#172B21] p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Crown className="w-4 h-4 text-[#D1B77A]" />
-                <span className="text-[10px] font-mono text-[#D1B77A] uppercase font-bold tracking-widest">
-                  YOUR CLUB MEMBERSHIP
-                </span>
-              </div>
-              <div className="text-4xl font-extrabold font-mono text-emerald-400">
-                {formatCop(digitalCard.totalSavedCop)}
-              </div>
-              <p className="text-xs text-gray-300">Savings this year · Active Member</p>
-            </div>
+          {/* LIVE SPONSOR & ADVERTISING BANNER ON DESKTOP WEB APP */}
+          <SponsorShowcaseBanner contextLabel="Client Web App" />
 
-            <div className="flex gap-3">
-              <Link
-                href="/deals"
-                className="px-5 py-2.5 rounded-full bg-[#D1B77A] text-[#19201E] font-bold text-xs shadow hover:bg-white transition"
-              >
-                Ver Ofertas Exclusivas
-              </Link>
-              <Link
-                href="/club"
-                className="px-5 py-2.5 rounded-full border border-white/20 text-white font-bold text-xs hover:bg-white/10 transition"
-              >
-                Calculadora de Ahorro
-              </Link>
-            </div>
-          </div>
-
-          {/* TARJETA 2: YOUR UPCOMING ADVENTURE (EXACT MATCH IMAGE 8) */}
-          <div className="rounded-3xl border border-white/10 bg-[#0f1b22] overflow-hidden shadow-2xl">
-            <div className="relative h-64 w-full">
-              <img
-                src="https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1200&q=80"
-                alt="Mountain Weekend Experience"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0f1b22] via-transparent to-black/30" />
-              <div className="absolute top-4 left-4">
-                <span className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-[10px] font-mono text-[#D1B77A] uppercase font-bold">
-                  adrenalinaddicts.co · Confirmado
-                </span>
-              </div>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div>
-                <span className="text-[10px] font-mono text-emerald-400 uppercase font-bold">
-                  Próxima Aventura Confirmada
-                </span>
-                <h3 className="text-xl font-bold font-serif text-white mt-1">
-                  Mountain Weekend Experience: Medellín → Jericó
-                </h3>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Reserva #BK-ROF-4029 · Sábado 10:00 a. m. · Guía y seguro activo
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-4 font-mono text-xs">
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-1">
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">REWARD POINTS</span>
-                  <p className="text-2xl font-bold text-[#D1B77A]">2.450</p>
-                  <span className="text-[10px] text-emerald-400">+500 pts con membresía</span>
+          {/* SECTION 1: OVERVIEW */}
+          {activeDesktopSection === "overview" && (
+            <div className="space-y-6">
+              {/* CLUB SAVINGS + REFERRAL ENGINE */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="lg:col-span-7 rounded-3xl border border-[#D1B77A]/30 bg-gradient-to-r from-[#172B21] via-[#1f382a] to-[#172B21] p-6 shadow-xl flex flex-col justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Crown className="w-4 h-4 text-[#D1B77A]" />
+                      <span className="text-[10px] font-mono text-[#D1B77A] uppercase font-bold tracking-widest">
+                        RIDE OR FLY CLUB · ACTIVE MEMBER
+                      </span>
+                    </div>
+                    <div className="text-4xl font-extrabold font-mono text-emerald-400">
+                      {formatCop(digitalCard.totalSavedCop)}
+                    </div>
+                    <p className="text-xs text-gray-300">Ahorrado este año · 15% OFF automático en vuelos, motos, tours y tienda</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    <Link href="/deals" className="px-4 py-2 rounded-full bg-[#D1B77A] text-[#19201E] font-extrabold text-xs hover:bg-white transition">
+                      Ver Ofertas Club
+                    </Link>
+                    <Link href="/health-pass" className="px-4 py-2 rounded-full border border-white/20 text-white font-bold text-xs hover:bg-white/10 transition">
+                      Mi Ficha Médica (Ley 1581)
+                    </Link>
+                  </div>
                 </div>
-                <div className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-1">
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">ADVENTURES</span>
-                  <p className="text-2xl font-bold text-white">12</p>
-                  <span className="text-[10px] text-gray-400">8 en moto · 4 en parapente</span>
+
+                {/* VIRAL REFERRAL & AMBASSADOR CARD */}
+                <div className="lg:col-span-5 rounded-3xl border border-[#60BEDA]/35 bg-[#0f1b22] p-6 flex flex-col justify-between space-y-3 shadow-xl text-xs">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono uppercase text-[#60BEDA] font-bold">
+                      INVITA Y GANA · GLOBAL AMBASSADOR
+                    </span>
+                    <h3 className="text-lg font-bold font-serif text-white">
+                      Regala $50.000 COP / $15 USD y gana crédito
+                    </h3>
+                    <p className="text-gray-400 text-[11px]">
+                      Comparte tu link en Colombia o cualquier país: cuando un amigo reserve su primer vuelo o clase, ambos reciben crédito automático.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText("https://anitaxfly-phi.vercel.app/?ref=DANIEL-ROF");
+                        setReferralCopied(true);
+                        setTimeout(() => setReferralCopied(false), 2500);
+                      }}
+                      className="flex-1 rounded-full bg-[#60BEDA] py-2.5 font-extrabold text-[#0a1116] hover:bg-white transition"
+                    >
+                      {referralCopied ? "✓ ¡Enlace Copiado!" : "Copiar Mi Link de Referido"}
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex justify-between items-center border-t border-white/10 pt-4">
-                <Link
-                  href="/passport"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D1B77A] hover:underline"
-                >
-                  <span>Abrir cápsula y odómetro en Adventure Passport</span>
-                  <ChevronRight className="w-4 h-4" />
+              {/* LIVE BOOKINGS & QR CODES */}
+              <LiveBookingsDispatchPanel role="customer" />
+
+              {/* LIVE BRAND PRODUCTS SHELF */}
+              <div className="rounded-3xl border border-white/10 bg-[#0f1b22] p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-bold font-serif text-white">Tienda Oficial &amp; Marcas (En Vivo)</h3>
+                    <p className="text-xs text-gray-400">Productos cargados desde Brand OS con 15% de descuento Club.</p>
+                  </div>
+                  <Link href="/shop" className="text-xs font-bold text-[#F2C894] hover:underline">
+                    Abrir Tienda Completa →
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  {liveProducts.slice(0, 3).map((prod) => (
+                    <Link key={prod.id} href="/shop" className="rounded-2xl border border-white/10 bg-black/40 overflow-hidden hover:border-[#F2C894]/50 transition">
+                      <div className="h-36 w-full relative">
+                        <img src={prod.imageUrl} alt={prod.title} className="w-full h-full object-cover" />
+                        <span className="absolute top-2 left-2 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-bold text-[#60BEDA]">
+                          {prod.brandName}
+                        </span>
+                      </div>
+                      <div className="p-4 space-y-1">
+                        <h4 className="font-bold text-white truncate">{prod.title}</h4>
+                        <p className="font-mono font-bold text-emerald-400">{formatCop(prod.clubPriceCop)} <span className="text-[10px] text-gray-500 line-through">{formatCop(prod.priceCop)}</span></p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 2: BOOKINGS */}
+          {activeDesktopSection === "bookings" && (
+            <LiveBookingsDispatchPanel role="customer" />
+          )}
+
+          {/* SECTION 3: SHOP & ORDERS */}
+          {activeDesktopSection === "orders" && (
+            <div className="space-y-6">
+              <LiveBookingsDispatchPanel role="customer" />
+              <div className="rounded-3xl border border-white/10 bg-[#0f1b22] p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-bold font-serif text-white">Explorar Catálogo de Marcas</h3>
+                  <Link href="/shop" className="rounded-full bg-[#F2C894] px-4 py-2 text-xs font-extrabold text-[#0a1116]">
+                    Ir al Carrito (/shop) →
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  {liveProducts.map((prod) => (
+                    <Link key={prod.id} href="/shop" className="rounded-2xl border border-white/10 bg-black/40 p-4 space-y-2 hover:border-[#F2C894]">
+                      <img src={prod.imageUrl} alt={prod.title} className="h-32 w-full object-cover rounded-xl" />
+                      <p className="text-[10px] text-[#60BEDA] font-bold">{prod.brandName}</p>
+                      <h4 className="font-bold text-white">{prod.title}</h4>
+                      <p className="font-mono text-[#F2C894] font-bold">{formatCop(prod.priceCop)}</p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 4: WORLDWIDE DESTINATIONS */}
+          {activeDesktopSection === "global" && (
+            <GlobalDestinationHubSection />
+          )}
+
+          {/* SECTION 5: CLUB & REFERRALS */}
+          {activeDesktopSection === "club" && (
+            <div className="rounded-3xl border border-[#D1B77A]/35 bg-[#172B21] p-8 space-y-4 text-xs">
+              <h2 className="text-2xl font-serif font-bold text-white">Ride or Fly Club · Beneficios Activos</h2>
+              <p className="text-gray-300">Disfruta 15% de descuento en todos los vuelos, clases de moto, tours y productos de marca en Colombia y destinos globales.</p>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Link href="/club" className="rounded-full bg-[#D1B77A] px-5 py-2.5 font-extrabold text-[#172B21]">
+                  Abrir Calculadora de Ahorro Club →
                 </Link>
-                <Link
-                  href="/health-pass"
-                  className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition"
-                >
-                  Ver Ficha Médica Segura
+                <Link href="/last-minute" className="rounded-full border border-white/20 px-5 py-2.5 font-bold text-white">
+                  Ver Cupos Last-Minute
                 </Link>
               </div>
             </div>
-          </div>
+          )}
+
+          {/* SECTION 6: SPONSORS & ADVERTISE */}
+          {activeDesktopSection === "sponsors" && (
+            <div className="rounded-3xl border border-white/10 bg-[#0f1b22] p-8 space-y-4 text-xs">
+              <h2 className="text-2xl font-serif font-bold text-white">Patrocinadores Oficiales &amp; Publicidad Global</h2>
+              <p className="text-gray-300">
+                ¿Tienes una marca de motos, cascos, cámaras o viajes? Publica tu banner aquí o patrocina directamente un tour, curso de Cero a Cien o vuelo tándem de Skyfly.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Link href="/advertise" className="rounded-full bg-[#F2C894] px-5 py-2.5 font-extrabold text-[#0a1116]">
+                  Ver Media Kit &amp; Tarifas (/advertise) →
+                </Link>
+                <Link href="/sponsorships" className="rounded-full border border-white/20 px-5 py-2.5 font-bold text-white">
+                  Patrocinar Tour, Clase o Vuelo (/sponsorships)
+                </Link>
+              </div>
+            </div>
+          )}
         </main>
       </div>
 
@@ -453,6 +543,11 @@ export default function AuthenticatedCustomerAppPage() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* LIVE SPONSOR BANNER ON MOBILE APP */}
+        <div className="px-5 py-2">
+          <SponsorShowcaseBanner contextLabel="Mobile App" compact />
         </div>
 
         {/* TIENDA DE MARCAS EN VIVO DENTRO DE LA APP DEL CLIENTE */}

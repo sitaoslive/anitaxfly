@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { Navbar } from "@/components/design-system/Navbar";
+import { SponsorShowcaseBanner } from "@/components/public/SponsorShowcaseBanner";
 import { formatCop } from "@/lib/domain/types";
 import {
   INITIAL_LIVE_PRODUCTS,
@@ -212,7 +213,8 @@ export default function CommercialShopPage() {
       </div>
 
       {/* Products Grid */}
-      <div className="mx-auto max-w-6xl px-6 py-8">
+      <div className="mx-auto max-w-6xl px-6 py-8 space-y-8">
+        <SponsorShowcaseBanner contextLabel="Official Brand Store" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredProducts.map((prod) => (
             <div

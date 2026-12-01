@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Award, PlusCircle, Sparkles } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { Navbar } from "@/components/design-system/Navbar";
+import { SponsorShowcaseBanner } from "@/components/public/SponsorShowcaseBanner";
 import { INITIAL_TOURS_CATALOG, TourItinerary } from "@/lib/domain/tours-and-upsells";
 import { formatCop } from "@/lib/domain/types";
 import {
@@ -85,6 +86,7 @@ export default function ToursPublicPage() {
 
       {/* Catálogo de Tours */}
       <div className="mx-auto max-w-5xl px-6 py-10 space-y-8">
+        <SponsorShowcaseBanner contextLabel="Tours & Expeditions" />
         {tours.map((tour) => {
           const activeSponsors = sponsorships.filter(
             (s) => s.status === "active" && (s.targetId === tour.id || s.targetTitle === tour.title)

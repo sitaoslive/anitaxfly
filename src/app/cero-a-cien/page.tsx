@@ -6,6 +6,7 @@ import { ArrowRight, Calendar, CheckCircle2, Compass, Shield } from "lucide-reac
 import { Navbar } from "@/components/design-system/Navbar";
 import { Footer } from "@/components/design-system/Footer";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
+import { SponsorShowcaseBanner } from "@/components/public/SponsorShowcaseBanner";
 import { PriceStatusBadge } from "@/components/design-system/StatusBadges";
 import {
   EXPERIENCES_CATALOG,
@@ -85,6 +86,11 @@ export default function CeroACienPage() {
           </div>
         </div>
       </section>
+
+      {/* SPONSOR OFICIAL EN VIVO */}
+      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+        <SponsorShowcaseBanner contextLabel="Cero a Cien Academy" />
+      </div>
 
       {/* RUTA DE PROGRESO (6 NIVELES) */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">

@@ -79,8 +79,11 @@ export function Navbar({ variant = "ecosystem" }: NavbarProps) {
           <Link href="/shop" className="transition hover:text-white">
             Tienda
           </Link>
-          <Link href="/passport" className="transition hover:text-[#F2C894]">
-            Passport
+          <Link href="/app" className="transition hover:text-[#60BEDA] font-bold">
+            Web App
+          </Link>
+          <Link href="/advertise" className="transition hover:text-[#F2C894]">
+            Anunciar
           </Link>
           <Link href="/admin/super" className="flex items-center gap-1 text-[#F2C894] transition hover:text-white font-bold">
             <Shield className="h-3.5 w-3.5" />
@@ -143,7 +146,13 @@ export function Navbar({ variant = "ecosystem" }: NavbarProps) {
               Smart Trust & Primera Vez
             </Link>
             <Link href="/passport" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-white/5">
-              Adventure Passport (App)
+              Adventure Passport (QR &amp; Reservas)
+            </Link>
+            <Link href="/app" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 font-bold text-[#60BEDA] hover:bg-white/5">
+              Client Web App (Desktop &amp; Mobile)
+            </Link>
+            <Link href="/advertise" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 font-bold text-[#F2C894] hover:bg-white/5">
+              Anunciar &amp; Media Kit Global
             </Link>
             <div className="my-1 border-t border-white/10" />
             <Link href="/tutorial" onClick={() => setMobileOpen(false)} className="rounded-lg bg-[#F2C894]/15 px-3 py-2 font-bold text-[#F2C894] hover:bg-[#F2C894]/25">

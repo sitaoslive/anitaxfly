@@ -13,6 +13,7 @@ import {
 import { Navbar } from "@/components/design-system/Navbar";
 import { Footer } from "@/components/design-system/Footer";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
+import { SponsorShowcaseBanner } from "@/components/public/SponsorShowcaseBanner";
 import {
   OperationalStatusBadge,
   PriceStatusBadge,
@@ -128,6 +129,11 @@ export default function XkyFlyPage() {
           </div>
         </div>
       </section>
+
+      {/* SPONSOR OFICIAL EN VIVO */}
+      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+        <SponsorShowcaseBanner contextLabel="XKY FLY Marketplace" />
+      </div>
 
       {/* EXPLORADOR DE VOLADEROS */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">

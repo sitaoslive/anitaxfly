@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { Navbar } from "@/components/design-system/Navbar";
+import { SponsorShowcaseBanner } from "@/components/public/SponsorShowcaseBanner";
+import { GlobalDestinationHubSection } from "@/components/public/GlobalDestinationHubSection";
 import { EXPERIENCES_CATALOG } from "@/lib/data/demo-catalog";
 import { INITIAL_TOURS_CATALOG, TourItinerary } from "@/lib/domain/tours-and-upsells";
 import { formatCop } from "@/lib/domain/types";
@@ -242,6 +244,9 @@ export default function ExploreMarketplaceWowPage() {
             </div>
             <Crown className="w-7 h-7 text-[#D1B77A] shrink-0" />
           </Link>
+
+          {/* BANNER OFICIAL DE SPONSORS & PUBLICIDAD EN VIVO */}
+          <SponsorShowcaseBanner contextLabel="Unified Marketplace" />
         </div>
       </section>
 
@@ -545,6 +550,11 @@ export default function ExploreMarketplaceWowPage() {
             </div>
           </div>
         )}
+
+        {/* RED MUNDIAL DE DESTINOS, MONEDAS Y EXPANSIÓN */}
+        <div className="pt-8">
+          <GlobalDestinationHubSection />
+        </div>
       </div>
 
       {/* Modal Adventure Compare */}
