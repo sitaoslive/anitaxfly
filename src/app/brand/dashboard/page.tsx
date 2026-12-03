@@ -16,6 +16,12 @@ import {
   ExternalLink,
   X,
   Package,
+  Palette,
+  Tag,
+  Upload,
+  Save,
+  Copy,
+  Zap,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
@@ -24,6 +30,10 @@ import { EXPERIENCES_CATALOG } from "@/lib/data/demo-catalog";
 import { INITIAL_TOURS_CATALOG } from "@/lib/domain/tours-and-upsells";
 import { formatCop } from "@/lib/domain/types";
 import {
+  BrandDiscountCode,
+  BrandStorefrontConfig,
+  INITIAL_BRAND_DISCOUNTS,
+  INITIAL_BRAND_STOREFRONTS,
   INITIAL_LIVE_BOOKINGS,
   INITIAL_LIVE_PRODUCTS,
   INITIAL_LIVE_SPONSORSHIPS,
@@ -37,7 +47,7 @@ import {
   writeClientMirror,
 } from "@/lib/data/live-platform-store";
 
-type BrandTab = "overview" | "comercio" | "pedidos" | "patrocinios" | "leads";
+type BrandTab = "overview" | "comercio" | "storefront" | "descuentos" | "pedidos" | "patrocinios" | "leads";
 
 const PRODUCT_IMAGE_PRESETS = [
   { label: "Casco Adventure", url: "https://images.unsplash.com/photo-1558980664-769d59546b3d?auto=format&fit=crop&w=800&q=80" },
@@ -86,6 +96,36 @@ export default function BrandDashboardPage() {
   );
   const [onlySelectedBrand, setOnlySelectedBrand] = useState<boolean>(false);
 
+  // Brand Storefront Customization & Discounts State
+  const [storefronts, setStorefronts] = useState<BrandStorefrontConfig[]>(INITIAL_BRAND_STOREFRONTS);
+  const [discounts, setDiscounts] = useState<BrandDiscountCode[]>(INITIAL_BRAND_DISCOUNTS);
+  const [sfDraft, setSfDraft] = useState<BrandStorefrontConfig>(INITIAL_BRAND_STOREFRONTS[0]);
+  const [newDiscount, setNewDiscount] = useState({
+    code: "",
+    type: "percent" as "percent" | "fixed_cop",
+    value: 15,
+    minOrderCop: 150000,
+    expiresAt: "2027-06-30",
+    description: "",
+  });
+
+  // Helper to convert uploaded image file to Data URL for instant live preview & persistence
+  const handleFileUploadToDataUrl = (file: File | undefined, onLoaded: (url: string) => void) => {
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      notify("La imagen supera 3 MB. Selecciona una imagen más ligera.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onLoaded(reader.result);
+        notify(`Imagen "${file.name}" cargada correctamente.`);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   // Test Rides State
   const [testRides, setTestRides] = useState([
     { id: "tr-1", model: "Royal Enfield Himalayan 450", city: "Medellín · Sede Poblado", slotsLeft: 6, booked: 14 },
@@ -128,6 +168,37 @@ export default function BrandDashboardPage() {
         if (Array.isArray(d.bookings)) {
           const merged = mergeById(d.bookings, localBookings);
           setLiveShopOrdersCount(merged.filter((b) => b.kind === "shop_order").length);
+        }
+      })
+      .catch(() => {});
+
+    const localSfs = readClientMirror<BrandStorefrontConfig[]>(
+      STORAGE_KEYS.brandStorefronts,
+      INITIAL_BRAND_STOREFRONTS
+    );
+    const localDiscs = readClientMirror<BrandDiscountCode[]>(
+      STORAGE_KEYS.brandDiscounts,
+      INITIAL_BRAND_DISCOUNTS
+    );
+    setStorefronts(localSfs);
+    setDiscounts(localDiscs);
+    const matchedInitial = localSfs.find((s) => s.brandId === selectedBrandId) || localSfs[0];
+    if (matchedInitial) setSfDraft(matchedInitial);
+
+    fetch("/api/brands/storefront")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.storefronts)) {
+          const merged = mergeById(d.storefronts, localSfs);
+          setStorefronts(merged);
+          writeClientMirror(STORAGE_KEYS.brandStorefronts, merged);
+          const found = merged.find((s) => s.brandId === selectedBrandId) || merged[0];
+          if (found) setSfDraft(found);
+        }
+        if (Array.isArray(d.discounts)) {
+          const mergedDiscs = mergeById(d.discounts, localDiscs);
+          setDiscounts(mergedDiscs);
+          writeClientMirror(STORAGE_KEYS.brandDiscounts, mergedDiscs);
         }
       })
       .catch(() => {});
@@ -240,6 +311,81 @@ export default function BrandDashboardPage() {
     }
   };
 
+  const handleSaveStorefront = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/brands/storefront", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...sfDraft,
+        brandId: brand.id,
+        brandName: sfDraft.brandName || brand.name,
+      }),
+    });
+    const data = await res.json();
+    const saved: BrandStorefrontConfig = data.storefront || {
+      ...sfDraft,
+      brandId: brand.id,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextList = [saved, ...storefronts.filter((s) => s.brandId !== saved.brandId && s.id !== saved.id)];
+    setStorefronts(nextList);
+    setSfDraft(saved);
+    writeClientMirror(STORAGE_KEYS.brandStorefronts, nextList);
+    notify(`¡Storefront de ${saved.brandName} guardado y publicado en vivo en /brands/${saved.slug}!`);
+  };
+
+  const handleCreateDiscount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDiscount.code.trim()) return;
+    const res = await fetch("/api/brands/storefront", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "create_discount",
+        brandId: brand.id,
+        brandName: brand.name,
+        ...newDiscount,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data.discount) {
+      const updated = [data.discount, ...discounts.filter((d) => d.code !== data.discount.code)];
+      setDiscounts(updated);
+      writeClientMirror(STORAGE_KEYS.brandDiscounts, updated);
+      setNewDiscount({
+        code: "",
+        type: "percent",
+        value: 15,
+        minOrderCop: 150000,
+        expiresAt: "2027-06-30",
+        description: "",
+      });
+      notify(`Cupón "${data.discount.code}" activado en vivo para /brands/${sfDraft.slug}, /shop y /checkout.`);
+    }
+  };
+
+  const handleToggleDiscount = async (disc: BrandDiscountCode) => {
+    const nextActive = !disc.active;
+    const updated = discounts.map((d) => (d.id === disc.id ? { ...d, active: nextActive } : d));
+    setDiscounts(updated);
+    writeClientMirror(STORAGE_KEYS.brandDiscounts, updated);
+    await fetch("/api/brands/storefront", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: disc.id, active: nextActive }),
+    }).catch(() => {});
+    notify(`Cupón ${disc.code}: ${nextActive ? "ACTIVO" : "PAUSADO"}.`);
+  };
+
+  const handleDeleteDiscount = async (id: string) => {
+    const updated = discounts.filter((d) => d.id !== id);
+    setDiscounts(updated);
+    writeClientMirror(STORAGE_KEYS.brandDiscounts, updated);
+    await fetch(`/api/brands/storefront?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+    notify("Cupón eliminado.");
+  };
+
   return (
     <div className="min-h-screen bg-[#0a1116] text-[#F7F9FA] pb-24 font-sans">
       <DemoDisclaimerStrip context="Brand OS · Carga productos en vivo a la Tienda (/shop), Marketplace (/explore), App (/app) y Patrocina Tours/Clases/Vuelos." />
@@ -274,7 +420,25 @@ export default function BrandDashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={selectedBrandId}
-              onChange={(e) => setSelectedBrandId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedBrandId(nextId);
+                const foundSf = storefronts.find((s) => s.brandId === nextId);
+                if (foundSf) {
+                  setSfDraft(foundSf);
+                } else {
+                  const foundBrand = DEMO_BRANDS.find((b) => b.id === nextId);
+                  if (foundBrand) {
+                    setSfDraft({
+                      ...INITIAL_BRAND_STOREFRONTS[0],
+                      id: `sf-${foundBrand.id}`,
+                      brandId: foundBrand.id,
+                      slug: foundBrand.slug || foundBrand.id,
+                      brandName: foundBrand.name,
+                    });
+                  }
+                }
+              }}
               className="text-xs font-semibold rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-white"
             >
               {DEMO_BRANDS.map((b) => (
@@ -283,6 +447,15 @@ export default function BrandDashboardPage() {
                 </option>
               ))}
             </select>
+
+            <Link
+              href={`/brands/${sfDraft.slug}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500 hover:text-[#0a1116] transition"
+            >
+              <Palette className="w-3.5 h-3.5" />
+              <span>Mi Tienda Pública</span>
+              <ExternalLink className="w-3 h-3" />
+            </Link>
 
             <Link
               href="/shop"
@@ -312,11 +485,13 @@ export default function BrandDashboardPage() {
         {/* TABS */}
         <div className="flex items-center gap-2 overflow-x-auto pb-4 no-scrollbar text-xs font-bold border-b border-white/10 mb-8">
           {[
-            { id: "comercio", label: `Mis Productos en Venta (${products.length})`, icon: Store },
-            { id: "patrocinios", label: `Patrocinar Tours/Clases/Vuelos (${sponsorships.length})`, icon: Award },
+            { id: "comercio", label: `Mis Productos (${products.length})`, icon: Store },
+            { id: "storefront", label: "Personalizar Tienda (Storefront)", icon: Palette },
+            { id: "descuentos", label: `Descuentos & Cupones (${discounts.length})`, icon: Tag },
+            { id: "patrocinios", label: `Patrocinios (${sponsorships.length})`, icon: Award },
             { id: "pedidos", label: `Pedidos & Envíos (${liveShopOrdersCount})`, icon: Truck },
-            { id: "leads", label: "Test Rides & Prospectos", icon: Users },
-            { id: "overview", label: "Resumen Financiero", icon: BarChart3 },
+            { id: "leads", label: "Test Rides & Leads", icon: Users },
+            { id: "overview", label: "Resumen & Whop", icon: BarChart3 },
           ].map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -443,6 +618,415 @@ export default function BrandDashboardPage() {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 1B: STOREFRONT CUSTOMIZER (BANNER, LOGO, COLOR, FLASH SALE, WHOP ACCOUNT) */}
+        {tab === "storefront" && (
+          <form onSubmit={handleSaveStorefront} className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+            <div className="lg:col-span-7 rounded-3xl border border-white/10 bg-[#0f1b22] p-6 space-y-4 shadow-xl">
+              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div>
+                  <span className="text-[10px] font-mono uppercase text-[#60BEDA] font-bold">
+                    STOREFRONT BUILDER EN VIVO
+                  </span>
+                  <h2 className="text-lg font-bold font-serif text-white">
+                    Personaliza tu Tienda Pública (/brands/{sfDraft.slug})
+                  </h2>
+                </div>
+                <Link
+                  href={`/brands/${sfDraft.slug}`}
+                  className="rounded-full bg-white/10 px-3.5 py-1.5 font-bold text-[#F2C894] hover:bg-white/20 inline-flex items-center gap-1"
+                >
+                  Ver en Vivo <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Nombre Visible de Tienda</label>
+                  <input
+                    type="text"
+                    required
+                    value={sfDraft.brandName}
+                    onChange={(e) => setSfDraft({ ...sfDraft, brandName: e.target.value })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Eslogan / Tagline</label>
+                  <input
+                    type="text"
+                    value={sfDraft.tagline}
+                    onChange={(e) => setSfDraft({ ...sfDraft, tagline: e.target.value })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Barra de Anuncio Superior (Promoción / Envío Gratis)</label>
+                <input
+                  type="text"
+                  value={sfDraft.announcementBar}
+                  onChange={(e) => setSfDraft({ ...sfDraft, announcementBar: e.target.value })}
+                  placeholder="Ej: 🔥 Envío gratis hoy · Usa el código ROYAL15 para 15% OFF"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Historia &amp; Propuesta de Marca</label>
+                <textarea
+                  rows={2}
+                  value={sfDraft.story}
+                  onChange={(e) => setSfDraft({ ...sfDraft, story: e.target.value })}
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                />
+              </div>
+
+              {/* Real File Uploads for Banner & Logo */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div className="rounded-2xl border border-white/10 bg-black/35 p-3.5 space-y-2">
+                  <label className="font-bold text-white flex items-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5 text-[#F2C894]" /> Banner Principal (Subir Archivo o URL)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) =>
+                      handleFileUploadToDataUrl(e.target.files?.[0], (url) =>
+                        setSfDraft((prev) => ({ ...prev, heroBannerUrl: url }))
+                      )
+                    }
+                    className="w-full text-[11px] text-gray-300 file:mr-2 file:rounded-full file:border-0 file:bg-[#F2C894] file:px-3 file:py-1 file:text-[10px] file:font-extrabold file:text-[#0a1116]"
+                  />
+                  <input
+                    type="text"
+                    value={sfDraft.heroBannerUrl}
+                    onChange={(e) => setSfDraft({ ...sfDraft, heroBannerUrl: e.target.value })}
+                    placeholder="O pega URL de imagen..."
+                    className="w-full rounded-lg bg-black/50 border border-white/10 px-2.5 py-1.5 text-[11px] text-gray-300"
+                  />
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-black/35 p-3.5 space-y-2">
+                  <label className="font-bold text-white flex items-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5 text-[#60BEDA]" /> Logo de Marca (Subir Archivo o URL)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) =>
+                      handleFileUploadToDataUrl(e.target.files?.[0], (url) =>
+                        setSfDraft((prev) => ({ ...prev, logoUrl: url }))
+                      )
+                    }
+                    className="w-full text-[11px] text-gray-300 file:mr-2 file:rounded-full file:border-0 file:bg-[#60BEDA] file:px-3 file:py-1 file:text-[10px] file:font-extrabold file:text-[#0a1116]"
+                  />
+                  <input
+                    type="text"
+                    value={sfDraft.logoUrl}
+                    onChange={(e) => setSfDraft({ ...sfDraft, logoUrl: e.target.value })}
+                    placeholder="O pega URL del logo..."
+                    className="w-full rounded-lg bg-black/50 border border-white/10 px-2.5 py-1.5 text-[11px] text-gray-300"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Color de Acento</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={sfDraft.accentColor}
+                      onChange={(e) => setSfDraft({ ...sfDraft, accentColor: e.target.value })}
+                      className="h-9 w-12 rounded-lg border border-white/20 bg-transparent cursor-pointer"
+                    />
+                    <span className="font-mono text-gray-300">{sfDraft.accentColor}</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Política de Envíos</label>
+                  <input
+                    type="text"
+                    value={sfDraft.shippingPolicy}
+                    onChange={(e) => setSfDraft({ ...sfDraft, shippingPolicy: e.target.value })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">WhatsApp Soporte</label>
+                  <input
+                    type="text"
+                    value={sfDraft.whatsappSupport}
+                    onChange={(e) => setSfDraft({ ...sfDraft, whatsappSupport: e.target.value })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Flash Sale & Whop Payout Account */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-[#F2C894]/25 bg-black/40 p-4">
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 font-bold text-[#F2C894] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={sfDraft.flashSaleActive}
+                      onChange={(e) => setSfDraft({ ...sfDraft, flashSaleActive: e.target.checked })}
+                      className="accent-[#F2C894]"
+                    />
+                    <Zap className="w-3.5 h-3.5" /> Activar Flash Sale Global en Tienda
+                  </label>
+                  {sfDraft.flashSaleActive && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-gray-300">Descuento Flash (%):</span>
+                      <input
+                        type="number"
+                        min={5}
+                        max={60}
+                        value={sfDraft.flashSalePct}
+                        onChange={(e) => setSfDraft({ ...sfDraft, flashSalePct: Number(e.target.value) })}
+                        className="w-20 rounded-lg bg-black/60 border border-white/15 px-2 py-1 font-mono font-bold text-[#F2C894]"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-bold text-emerald-300">
+                    Whop Connected Account ID (Split Automático)
+                  </label>
+                  <input
+                    type="text"
+                    value={sfDraft.whopConnectedAccountId}
+                    onChange={(e) => setSfDraft({ ...sfDraft, whopConnectedAccountId: e.target.value })}
+                    placeholder="biz_... o user_..."
+                    className="w-full rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 font-mono text-white"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-full bg-[#F2C894] py-3 font-extrabold text-[#0a1116] hover:bg-white transition inline-flex items-center justify-center gap-2"
+              >
+                <Save className="w-4 h-4" /> Guardar &amp; Publicar Cambios en Tienda Pública
+              </button>
+            </div>
+
+            {/* Live Mini Preview Card */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="rounded-3xl border border-white/15 bg-[#0f1b22] overflow-hidden shadow-2xl">
+                {sfDraft.announcementBar && (
+                  <div
+                    className="px-3 py-1.5 text-center text-[10px] font-extrabold text-[#0a1116]"
+                    style={{ backgroundColor: sfDraft.accentColor }}
+                  >
+                    {sfDraft.announcementBar}
+                  </div>
+                )}
+                <div className="relative h-40 w-full">
+                  <img src={sfDraft.heroBannerUrl} alt={sfDraft.brandName} className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0f1b22] via-transparent to-transparent" />
+                  <img
+                    src={sfDraft.logoUrl}
+                    alt="Logo"
+                    className="absolute bottom-3 left-4 w-14 h-14 rounded-2xl object-cover border-2 shadow-lg"
+                    style={{ borderColor: sfDraft.accentColor }}
+                  />
+                </div>
+                <div className="p-5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-lg font-serif text-white">{sfDraft.brandName}</h3>
+                    {sfDraft.flashSaleActive && sfDraft.flashSalePct > 0 && (
+                      <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        -{sfDraft.flashSalePct}% FLASH
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-semibold" style={{ color: sfDraft.accentColor }}>
+                    {sfDraft.tagline}
+                  </p>
+                  <p className="text-gray-400 text-[11px]">{sfDraft.story}</p>
+                  <div className="pt-3 border-t border-white/10 flex justify-between items-center">
+                    <span className="text-[10px] text-gray-400">URL Pública: /brands/{sfDraft.slug}</span>
+                    <Link
+                      href={`/brands/${sfDraft.slug}`}
+                      className="rounded-full px-3.5 py-1.5 font-extrabold text-[#0a1116]"
+                      style={{ backgroundColor: sfDraft.accentColor }}
+                    >
+                      Abrir Tienda →
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {/* TAB 1C: BRAND DISCOUNTS & PROMO CODES */}
+        {tab === "descuentos" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+            <form
+              onSubmit={handleCreateDiscount}
+              className="lg:col-span-5 rounded-3xl border border-emerald-500/35 bg-[#0f1b22] p-6 space-y-4 shadow-xl"
+            >
+              <div>
+                <span className="text-[10px] font-mono uppercase text-emerald-400 font-bold">
+                  CREAR CUPÓN DE DESCUENTO
+                </span>
+                <h2 className="text-lg font-bold font-serif text-white mt-0.5">
+                  Nuevo Descuento Oficial para {brand.name}
+                </h2>
+                <p className="text-gray-400 text-[11px]">
+                  Los cupones creados aquí funcionan en tiempo real en /checkout y se muestran en tu tienda pública.
+                </p>
+              </div>
+
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Código del Cupón *</label>
+                <input
+                  type="text"
+                  required
+                  value={newDiscount.code}
+                  onChange={(e) => setNewDiscount({ ...newDiscount, code: e.target.value.toUpperCase() })}
+                  placeholder="Ej: ROYAL20, CASCOS50K"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 font-mono font-bold uppercase text-emerald-300"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Tipo de Descuento</label>
+                  <select
+                    value={newDiscount.type}
+                    onChange={(e) => setNewDiscount({ ...newDiscount, type: e.target.value as "percent" | "fixed_cop" })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                  >
+                    <option value="percent">Porcentaje (% OFF)</option>
+                    <option value="fixed_cop">Monto Fijo ($ COP)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">
+                    {newDiscount.type === "percent" ? "Porcentaje (%)" : "Valor (COP)"}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={newDiscount.type === "percent" ? 80 : 2000000}
+                    value={newDiscount.value}
+                    onChange={(e) => setNewDiscount({ ...newDiscount, value: Number(e.target.value) })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 font-mono font-bold text-[#F2C894]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Compra Mínima (COP)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={newDiscount.minOrderCop}
+                    onChange={(e) => setNewDiscount({ ...newDiscount, minOrderCop: Number(e.target.value) })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Válido Hasta</label>
+                  <input
+                    type="date"
+                    value={newDiscount.expiresAt}
+                    onChange={(e) => setNewDiscount({ ...newDiscount, expiresAt: e.target.value })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Descripción del Beneficio</label>
+                <input
+                  type="text"
+                  value={newDiscount.description}
+                  onChange={(e) => setNewDiscount({ ...newDiscount, description: e.target.value })}
+                  placeholder="Ej: 20% OFF en chaquetas y cascos de temporada"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-full bg-emerald-400 py-3 font-extrabold text-[#0a1116] hover:bg-white transition"
+              >
+                + Activar Cupón en Tienda &amp; Checkout
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold font-serif text-white">
+                  Cupones Activos &amp; Pausados ({discounts.length})
+                </h3>
+                <Link href="/checkout?mode=shop" className="text-[#F2C894] font-bold hover:underline">
+                  Probar en /checkout →
+                </Link>
+              </div>
+              {discounts.map((d) => (
+                <div key={d.id} className="rounded-2xl border border-white/10 bg-[#0f1b22] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 font-mono font-extrabold text-emerald-300">
+                        {d.code}
+                      </span>
+                      <span className="font-bold text-white">
+                        {d.type === "percent" ? `${d.value}% OFF` : `${formatCop(d.value)} OFF`}
+                      </span>
+                      <span className="text-[10px] text-gray-400">· {d.brandName}</span>
+                    </div>
+                    <p className="text-gray-300 text-[11px]">{d.description}</p>
+                    <p className="text-[10px] text-gray-500 font-mono">
+                      Mín: {formatCop(d.minOrderCop)} · Vence: {d.expiresAt} · Usos: {d.usageCount}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(d.code);
+                        notify(`Código ${d.code} copiado.`);
+                      }}
+                      className="rounded-lg bg-white/10 p-2 text-white hover:bg-white/20"
+                      title="Copiar código"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleDiscount(d)}
+                      className={`rounded-full px-3 py-1.5 font-bold text-[10px] ${
+                        d.active
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                      }`}
+                    >
+                      {d.active ? "ACTIVO" : "PAUSADO"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDiscount(d.id)}
+                      className="rounded-lg p-1.5 text-red-400 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -729,7 +1313,19 @@ export default function BrandDashboardPage() {
             </div>
 
             <div>
-              <label className="block mb-1 text-gray-300 font-semibold">Imagen del Producto (Elige preset o pega URL)</label>
+              <label className="block mb-1 text-gray-300 font-semibold">Imagen del Producto (Subir Archivo, Preset o URL)</label>
+              <div className="mb-2 rounded-xl border border-white/10 bg-black/35 p-2.5">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleFileUploadToDataUrl(e.target.files?.[0], (url) =>
+                      setNewProd((prev) => ({ ...prev, imageUrl: url }))
+                    )
+                  }
+                  className="w-full text-[11px] text-gray-300 file:mr-2 file:rounded-full file:border-0 file:bg-[#F2C894] file:px-3 file:py-1 file:text-[10px] file:font-extrabold file:text-[#0a1116]"
+                />
+              </div>
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {PRODUCT_IMAGE_PRESETS.map((preset) => (
                   <button
@@ -747,7 +1343,7 @@ export default function BrandDashboardPage() {
                 ))}
               </div>
               <input
-                type="url"
+                type="text"
                 value={newProd.imageUrl}
                 onChange={(e) => setNewProd({ ...newProd, imageUrl: e.target.value })}
                 className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"

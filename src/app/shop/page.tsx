@@ -20,6 +20,8 @@ import { Navbar } from "@/components/design-system/Navbar";
 import { SponsorShowcaseBanner } from "@/components/public/SponsorShowcaseBanner";
 import { formatCop } from "@/lib/domain/types";
 import {
+  BrandStorefrontConfig,
+  INITIAL_BRAND_STOREFRONTS,
   INITIAL_LIVE_PRODUCTS,
   LiveBrandProduct,
   STORAGE_KEYS,
@@ -35,6 +37,7 @@ interface CartItem {
 
 export default function CommercialShopPage() {
   const [products, setProducts] = useState<LiveBrandProduct[]>(INITIAL_LIVE_PRODUCTS);
+  const [storefronts, setStorefronts] = useState<BrandStorefrontConfig[]>(INITIAL_BRAND_STOREFRONTS);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [search, setSearch] = useState<string>("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -46,6 +49,22 @@ export default function CommercialShopPage() {
     setProducts(localProds);
     const savedCart = readClientMirror<CartItem[]>(STORAGE_KEYS.cart, []);
     setCart(savedCart);
+    const localSfs = readClientMirror<BrandStorefrontConfig[]>(
+      STORAGE_KEYS.brandStorefronts,
+      INITIAL_BRAND_STOREFRONTS
+    );
+    setStorefronts(localSfs);
+
+    fetch("/api/brands/storefront")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.storefronts)) {
+          const merged = mergeById(d.storefronts, localSfs);
+          setStorefronts(merged);
+          writeClientMirror(STORAGE_KEYS.brandStorefronts, merged);
+        }
+      })
+      .catch(() => {});
 
     fetch("/api/products")
       .then((res) => res.json())
@@ -215,6 +234,49 @@ export default function CommercialShopPage() {
       {/* Products Grid */}
       <div className="mx-auto max-w-6xl px-6 py-8 space-y-8">
         <SponsorShowcaseBanner contextLabel="Official Brand Store" />
+
+        {/* Official Brand Storefronts Quick Strip */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-mono uppercase tracking-widest text-[10px] font-bold text-[#60BEDA]">
+              TIENDAS OFICIALES POR MARCA (CON CUPONES &amp; FLASH SALES)
+            </span>
+            <Link href="/brands" className="text-[#F2C894] font-bold hover:underline">
+              Ver Todas las Marcas →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            {storefronts.map((sf) => (
+              <Link
+                key={sf.id}
+                href={`/brands/${sf.slug}`}
+                className="rounded-2xl border border-white/10 bg-[#0f1b22] p-4 flex items-center gap-3 hover:border-[#F2C894]/50 transition group"
+              >
+                <img
+                  src={sf.logoUrl}
+                  alt={sf.brandName}
+                  className="w-12 h-12 rounded-xl object-cover border shrink-0"
+                  style={{ borderColor: sf.accentColor }}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-bold text-white truncate group-hover:text-[#F2C894] transition">
+                      {sf.brandName}
+                    </p>
+                    {sf.flashSaleActive && sf.flashSalePct > 0 && (
+                      <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-extrabold text-white shrink-0">
+                        -{sf.flashSalePct}%
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-gray-400 truncate">{sf.tagline}</p>
+                </div>
+                <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-[#F2C894] shrink-0" />
+              </Link>
+            ))}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredProducts.map((prod) => (
             <div

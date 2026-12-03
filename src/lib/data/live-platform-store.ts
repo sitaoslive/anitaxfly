@@ -375,6 +375,8 @@ export const STORAGE_KEYS = {
   opsListings: "rof_live_ops_listings_v1",
   cart: "rof_live_shop_cart_v1",
   bookings: "rof_live_bookings_orders_v1",
+  brandStorefronts: "rof_live_brand_storefronts_v1",
+  brandDiscounts: "rof_live_brand_discounts_v1",
 } as const;
 
 export type BookingOrderKind = "flight" | "moto_class" | "tour" | "shop_order";
@@ -525,5 +527,141 @@ export function mergeById<T extends { id: string }>(serverList: T[], localList: 
   }
   return Array.from(map.values());
 }
+
+export interface BrandStorefrontConfig {
+  id: string;
+  brandId: string;
+  slug: string;
+  brandName: string;
+  tagline: string;
+  story: string;
+  heroBannerUrl: string;
+  logoUrl: string;
+  accentColor: string;
+  announcementBar: string;
+  shippingPolicy: string;
+  returnPolicy: string;
+  whatsappSupport: string;
+  whopConnectedAccountId: string;
+  flashSaleActive: boolean;
+  flashSalePct: number;
+  updatedAt: string;
+}
+
+export interface BrandDiscountCode {
+  id: string;
+  brandId: string;
+  brandName: string;
+  code: string;
+  type: "percent" | "fixed_cop";
+  value: number;
+  minOrderCop: number;
+  active: boolean;
+  expiresAt: string;
+  usageCount: number;
+  description: string;
+}
+
+export const INITIAL_BRAND_STOREFRONTS: BrandStorefrontConfig[] = [
+  {
+    id: "sf-brand-re",
+    brandId: "brand-re",
+    slug: "royal-enfield-colombia",
+    brandName: "Royal Enfield Colombia",
+    tagline: "Pure Motorcycling · Equipamiento Oficial & Test Rides",
+    story: "Tienda oficial autorizada en Ride or Fly. Cascos homologados ECE 22.06, chaquetas adventure y experiencias Himalayan 450 en toda Colombia.",
+    heroBannerUrl: "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1400&q=80",
+    logoUrl: "https://images.unsplash.com/photo-1558980664-769d59546b3d?auto=format&fit=crop&w=300&q=80",
+    accentColor: "#F2C894",
+    announcementBar: "🔥 Envío GRATIS en compras superiores a $300.000 COP · Usa el código ROYAL15 para 15% OFF",
+    shippingPolicy: "Envíos asegurados a toda Colombia en 24-48 horas hábiles.",
+    returnPolicy: "30 días de cambio de talla sin costo y 1 año de garantía oficial.",
+    whatsappSupport: "+57 310 555 0190",
+    whopConnectedAccountId: "biz_royalenfield_co_demo",
+    flashSaleActive: true,
+    flashSalePct: 10,
+    updatedAt: "2026-12-01T10:00:00Z",
+  },
+  {
+    id: "sf-brand-shaft",
+    brandId: "brand-shaft",
+    slug: "shaft-helmets",
+    brandName: "Shaft Helmets & Gear",
+    tagline: "Protección Certificada ECE 22.06 para Pista y Cordillera",
+    story: "Cascos integrales, dual sport, guantes y protecciones diseñadas para riders de Cero a Cien Academy y expediciones multi-día.",
+    heroBannerUrl: "https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?auto=format&fit=crop&w=1400&q=80",
+    logoUrl: "https://images.unsplash.com/photo-1558981359-219d6364c9c8?auto=format&fit=crop&w=300&q=80",
+    accentColor: "#60BEDA",
+    announcementBar: "🛡️ Código SHAFT50K: $50.000 COP de descuento en tu primer casco ECE 22.06",
+    shippingPolicy: "Despacho el mismo día para pedidos antes de las 3:00 PM.",
+    returnPolicy: "Garantía directa de fábrica y cambio exprés de talla.",
+    whatsappSupport: "+57 314 555 0122",
+    whopConnectedAccountId: "biz_shaft_gear_demo",
+    flashSaleActive: false,
+    flashSalePct: 0,
+    updatedAt: "2026-12-01T10:00:00Z",
+  },
+  {
+    id: "sf-brand-ozone",
+    brandId: "brand-ozone",
+    slug: "ozone-paragliders",
+    brandName: "Ozone Paragliders & Sky Gear",
+    tagline: "Tecnología de Vuelo Libre & Accesorios Oficiales Skyfly",
+    story: "Equipamiento de parapente, arneses, variómetros, cámaras 360° y merch de altura validados por pilotos FAI de Skyfly.",
+    heroBannerUrl: "https://images.unsplash.com/photo-1516738901171-8eb4fc13bd20?auto=format&fit=crop&w=1400&q=80",
+    logoUrl: "https://images.unsplash.com/photo-1508672019048-805b876b67e2?auto=format&fit=crop&w=300&q=80",
+    accentColor: "#88C7A4",
+    announcementBar: "🪂 Código FLY10: 10% OFF en accesorios de vuelo y packs GoPro/Insta360",
+    shippingPolicy: "Envío nacional e internacional asegurado vía DHL / Servientrega.",
+    returnPolicy: "Soporte técnico certificado y devolución en 15 días.",
+    whatsappSupport: "+57 312 555 0188",
+    whopConnectedAccountId: "biz_ozone_sky_demo",
+    flashSaleActive: false,
+    flashSalePct: 0,
+    updatedAt: "2026-12-01T10:00:00Z",
+  },
+];
+
+export const INITIAL_BRAND_DISCOUNTS: BrandDiscountCode[] = [
+  {
+    id: "disc-royal15",
+    brandId: "brand-re",
+    brandName: "Royal Enfield Colombia",
+    code: "ROYAL15",
+    type: "percent",
+    value: 15,
+    minOrderCop: 150000,
+    active: true,
+    expiresAt: "2027-06-30",
+    usageCount: 18,
+    description: "15% OFF en toda la tienda oficial Royal Enfield",
+  },
+  {
+    id: "disc-shaft50k",
+    brandId: "brand-shaft",
+    brandName: "Shaft Helmets & Gear",
+    code: "SHAFT50K",
+    type: "fixed_cop",
+    value: 50000,
+    minOrderCop: 250000,
+    active: true,
+    expiresAt: "2027-06-30",
+    usageCount: 11,
+    description: "$50.000 COP de descuento en cascos certificados",
+  },
+  {
+    id: "disc-fly10",
+    brandId: "brand-ozone",
+    brandName: "Ozone Paragliders & Sky Gear",
+    code: "FLY10",
+    type: "percent",
+    value: 10,
+    minOrderCop: 100000,
+    active: true,
+    expiresAt: "2027-06-30",
+    usageCount: 7,
+    description: "10% OFF en accesorios de parapente y cámaras 4K",
+  },
+];
 
 export const DEFAULT_TOURS_LIST: TourItinerary[] = [...INITIAL_TOURS_CATALOG];

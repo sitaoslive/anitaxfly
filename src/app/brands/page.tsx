@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Sparkles,
@@ -16,9 +16,21 @@ import {
   Building,
   Layers,
   HelpCircle,
+  Tag,
 } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
+import { Navbar } from "@/components/design-system/Navbar";
 import { BrandOrganizationType } from "@/lib/domain/commercial-ecosystem";
+import {
+  BrandDiscountCode,
+  BrandStorefrontConfig,
+  INITIAL_BRAND_DISCOUNTS,
+  INITIAL_BRAND_STOREFRONTS,
+  STORAGE_KEYS,
+  mergeById,
+  readClientMirror,
+  writeClientMirror,
+} from "@/lib/data/live-platform-store";
 
 export default function BecomeABrandPartnerPage() {
   const [step, setStep] = useState<number>(1);
@@ -30,14 +42,62 @@ export default function BecomeABrandPartnerPage() {
   const [targetGoal, setTargetGoal] = useState("ventas_y_test_rides");
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [storefronts, setStorefronts] = useState<BrandStorefrontConfig[]>(INITIAL_BRAND_STOREFRONTS);
+  const [discounts, setDiscounts] = useState<BrandDiscountCode[]>(INITIAL_BRAND_DISCOUNTS);
+
+  useEffect(() => {
+    const localSfs = readClientMirror<BrandStorefrontConfig[]>(
+      STORAGE_KEYS.brandStorefronts,
+      INITIAL_BRAND_STOREFRONTS
+    );
+    const localDiscs = readClientMirror<BrandDiscountCode[]>(
+      STORAGE_KEYS.brandDiscounts,
+      INITIAL_BRAND_DISCOUNTS
+    );
+    setStorefronts(localSfs);
+    setDiscounts(localDiscs);
+
+    fetch("/api/brands/storefront")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.storefronts)) {
+          const merged = mergeById(d.storefronts, localSfs);
+          setStorefronts(merged);
+          writeClientMirror(STORAGE_KEYS.brandStorefronts, merged);
+        }
+        if (Array.isArray(d.discounts)) {
+          const mergedD = mergeById(d.discounts, localDiscs);
+          setDiscounts(mergedD);
+          writeClientMirror(STORAGE_KEYS.brandDiscounts, mergedD);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    await fetch("/api/providers/onboard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        role: "brand",
+        fullName: contactName || brandName,
+        businessName: brandName,
+        email,
+        phone,
+        city: "Colombia",
+        brandCategory: brandType,
+        primaryOfferTitle: `Tienda Oficial ${brandName}`,
+        primaryOfferPriceCop: 450000,
+      }),
+    }).catch(() => {});
     setSubmitted(true);
   };
 
   return (
     <div className="min-h-screen bg-[#0a1116] text-[#F7F9FA] pb-24 font-sans">
-      <DemoDisclaimerStrip context="Ride or Fly Brand Network · Plataforma B2B para Fabricantes, Marcas, Concesionarios y Patrocinadores." />
+      <DemoDisclaimerStrip context="Ride or Fly Brand Network · Tiendas Oficiales Personalizadas + Registro B2B para Marcas y Patrocinadores." />
+      <Navbar variant="ecosystem" />
 
       {/* Hero Cinematográfico B2B */}
       <section className="relative overflow-hidden border-b border-white/10 bg-topo-dark py-20 px-6">
@@ -66,6 +126,90 @@ export default function BecomeABrandPartnerPage() {
             >
               Acceso a Brand OS
             </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* LIVE OFFICIAL BRAND STOREFRONTS DIRECTORY */}
+      <section className="py-14 px-6 border-b border-white/10 bg-[#0a1116]">
+        <div className="mx-auto max-w-6xl space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-[#F2C894] font-bold">
+                TIENDAS OFICIALES EN VIVO (PERSONALIZADAS EN BRAND OS)
+              </span>
+              <h2 className="text-2xl md:text-3xl font-bold font-serif text-white mt-1">
+                Explora Nuestras Marcas Aliadas
+              </h2>
+              <p className="text-xs text-gray-400 mt-1">
+                Cada marca edita su propio banner, logo, colores, productos y cupones de descuento desde su panel en Brand OS.
+              </p>
+            </div>
+            <Link
+              href="/brand/dashboard"
+              className="rounded-full bg-[#F2C894] px-4 py-2 text-xs font-extrabold text-[#0a1116] hover:bg-white transition self-start sm:self-auto"
+            >
+              Editar mi Storefront (Brand OS) →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+            {storefronts.map((sf) => {
+              const brandCoupon = discounts.find(
+                (d) => d.active && (d.brandId === sf.brandId || d.brandName === sf.brandName)
+              );
+              return (
+                <div
+                  key={sf.id}
+                  className="rounded-3xl border border-white/10 bg-[#0f1b22] overflow-hidden flex flex-col justify-between shadow-xl hover:border-white/30 transition"
+                >
+                  <div>
+                    <div className="relative h-40 w-full">
+                      <img src={sf.heroBannerUrl} alt={sf.brandName} className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0f1b22] via-transparent to-transparent" />
+                      {sf.flashSaleActive && sf.flashSalePct > 0 && (
+                        <span className="absolute top-3 right-3 rounded-full bg-rose-500 px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+                          ⚡ -{sf.flashSalePct}% FLASH
+                        </span>
+                      )}
+                      <img
+                        src={sf.logoUrl}
+                        alt={sf.brandName}
+                        className="absolute bottom-3 left-4 w-12 h-12 rounded-xl object-cover border-2 shadow-lg"
+                        style={{ borderColor: sf.accentColor }}
+                      />
+                    </div>
+                    <div className="p-5 space-y-2">
+                      <h3 className="font-bold text-base font-serif text-white">{sf.brandName}</h3>
+                      <p className="text-[11px] font-semibold" style={{ color: sf.accentColor }}>
+                        {sf.tagline}
+                      </p>
+                      <p className="text-gray-400 text-[11px] line-clamp-2">{sf.story}</p>
+                      {brandCoupon && (
+                        <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/35 px-3 py-1.5 text-[11px] text-emerald-300 flex items-center gap-1.5 font-mono font-bold">
+                          <Tag className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            Cupón {brandCoupon.code}:{" "}
+                            {brandCoupon.type === "percent"
+                              ? `${brandCoupon.value}% OFF`
+                              : `$${brandCoupon.value.toLocaleString("es-CO")} OFF`}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="px-5 pb-5 pt-2">
+                    <Link
+                      href={`/brands/${sf.slug}`}
+                      className="w-full rounded-full py-2.5 font-extrabold text-[#0a1116] flex items-center justify-center gap-1.5 hover:opacity-90 transition"
+                      style={{ backgroundColor: sf.accentColor || "#F2C894" }}
+                    >
+                      Visitar Tienda Oficial <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>

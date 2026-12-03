@@ -36,8 +36,9 @@ import {
   SETUP_FEE_CATALOG,
   COMMERCIAL_RATE_CARD,
 } from "@/lib/domain/revenue-os";
+import { WhopConnectSplitHub } from "@/components/admin/WhopConnectSplitHub";
 
-type RevenueStudioTab = "simulator" | "provider-editor" | "forecast" | "modules" | "setup-rates" | "partnership";
+type RevenueStudioTab = "simulator" | "provider-editor" | "forecast" | "modules" | "setup-rates" | "partnership" | "whop-connect";
 
 export default function RevenueStudioMasterPage() {
   const [activeTab, setActiveTab] = useState<RevenueStudioTab>("simulator");
@@ -156,6 +157,7 @@ export default function RevenueStudioMasterPage() {
         <div className="flex items-center gap-2 overflow-x-auto pb-4 no-scrollbar text-xs font-bold border-b border-white/10 my-8">
           {[
             { id: "partnership", label: "Alpha Vision × Ride or Fly", icon: Shield, highlight: true },
+            { id: "whop-connect", label: "Whop Connect & Split (3 Vías)", icon: CreditCard, highlight: true },
             { id: "simulator", label: "Simulador Comisiones (Image 5)", icon: Sliders },
             { id: "provider-editor", label: "Perfil Prestador (Image 7)", icon: UserCheck },
             { id: "forecast", label: "Proyección Ingresos (Image 8)", icon: TrendingUp },
@@ -1076,6 +1078,10 @@ export default function RevenueStudioMasterPage() {
             </div>
           </div>
         )}
+        {/* =========================================================================
+            TAB 7: WHOP CONNECT & AUTOMATED 3-WAY COMMISSION SPLITTING
+            ========================================================================= */}
+        {activeTab === "whop-connect" && <WhopConnectSplitHub />}
       </div>
     </div>
   );

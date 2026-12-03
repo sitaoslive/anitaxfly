@@ -27,6 +27,8 @@ import { INITIAL_TOURS_CATALOG, TourItinerary } from "@/lib/domain/tours-and-ups
 import { formatCop } from "@/lib/domain/types";
 import {
   BookingOrderKind,
+  BrandDiscountCode,
+  INITIAL_BRAND_DISCOUNTS,
   INITIAL_LIVE_BOOKINGS,
   INITIAL_LIVE_PRODUCTS,
   LiveBookingOrderRecord,
@@ -82,6 +84,12 @@ function CheckoutContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<LiveBookingOrderRecord | null>(null);
 
+  // Live Brand Promo / Discount Codes
+  const [availableDiscounts, setAvailableDiscounts] = useState<BrandDiscountCode[]>(INITIAL_BRAND_DISCOUNTS);
+  const [promoCodeInput, setPromoCodeInput] = useState("");
+  const [appliedDiscount, setAppliedDiscount] = useState<BrandDiscountCode | null>(null);
+  const [promoFeedback, setPromoFeedback] = useState<string | null>(null);
+
   useEffect(() => {
     const t = setInterval(() => setSecondsLeft((s) => (s > 0 ? s - 1 : 0)), 1000);
     return () => clearInterval(t);
@@ -102,6 +110,15 @@ function CheckoutContent() {
 
     fetch("/api/products").then((r) => r.json()).then((d) => {
       if (Array.isArray(d.products)) setLiveProducts(mergeById(d.products, localProds));
+    }).catch(() => {});
+
+    const localDiscs = readClientMirror<BrandDiscountCode[]>(
+      STORAGE_KEYS.brandDiscounts,
+      INITIAL_BRAND_DISCOUNTS
+    );
+    setAvailableDiscounts(localDiscs);
+    fetch("/api/brands/storefront").then((r) => r.json()).then((d) => {
+      if (Array.isArray(d.discounts)) setAvailableDiscounts(mergeById(d.discounts, localDiscs));
     }).catch(() => {});
   }, []);
 
@@ -146,7 +163,30 @@ function CheckoutContent() {
   }
 
   const clubSavingsCop = isClubMember ? Math.round(subtotalCop * 0.15) : 0;
-  const grandTotalCop = Math.max(0, subtotalCop - clubSavingsCop);
+  const promoSavingsCop = appliedDiscount
+    ? appliedDiscount.type === "percent"
+      ? Math.round((subtotalCop - clubSavingsCop) * (appliedDiscount.value / 100))
+      : appliedDiscount.value
+    : 0;
+  const grandTotalCop = Math.max(0, subtotalCop - clubSavingsCop - promoSavingsCop);
+
+  const handleApplyPromoCode = () => {
+    const cleaned = promoCodeInput.trim().toUpperCase();
+    if (!cleaned) return;
+    const found = availableDiscounts.find((d) => d.active && d.code.toUpperCase() === cleaned);
+    if (!found) {
+      setAppliedDiscount(null);
+      setPromoFeedback("Código no válido o vencido. Prueba ROYAL15, SHAFT50K o FLY10.");
+      return;
+    }
+    if (subtotalCop < found.minOrderCop) {
+      setAppliedDiscount(null);
+      setPromoFeedback(`Este cupón requiere una compra mínima de ${formatCop(found.minOrderCop)}.`);
+      return;
+    }
+    setAppliedDiscount(found);
+    setPromoFeedback(`¡Cupón ${found.code} (${found.brandName}) aplicado con éxito!`);
+  };
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const secs = String(secondsLeft % 60).padStart(2, "0");
@@ -577,10 +617,44 @@ function CheckoutContent() {
                       <span>-{formatCop(clubSavingsCop)}</span>
                     </div>
                   )}
+                  {promoSavingsCop > 0 && appliedDiscount && (
+                    <div className="flex justify-between text-[#60BEDA]">
+                      <span>Cupón Marca ({appliedDiscount.code}):</span>
+                      <span>-{formatCop(promoSavingsCop)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-base font-extrabold border-t border-white/10 pt-3">
                     <span className="text-white">Total a Pagar:</span>
                     <span className="text-[#F2C894]">{formatCop(grandTotalCop)}</span>
                   </div>
+                </div>
+
+                {/* Live Brand Promo Code Input */}
+                <div className="rounded-2xl border border-white/10 bg-black/40 p-3.5 space-y-2">
+                  <span className="text-[10px] font-mono uppercase text-gray-400 font-bold block">
+                    Código de Descuento de Marca (Ej: ROYAL15, SHAFT50K, FLY10)
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoCodeInput}
+                      onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+                      placeholder="Ingresa código..."
+                      className="flex-1 rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono uppercase text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyPromoCode}
+                      className="rounded-xl bg-white/15 hover:bg-[#F2C894] hover:text-[#0a1116] px-4 py-2 text-xs font-extrabold text-white transition"
+                    >
+                      Aplicar
+                    </button>
+                  </div>
+                  {promoFeedback && (
+                    <p className={`text-[11px] font-semibold ${appliedDiscount ? "text-emerald-300" : "text-amber-300"}`}>
+                      {promoFeedback}
+                    </p>
+                  )}
                 </div>
 
                 <button
