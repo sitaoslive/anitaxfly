@@ -875,3 +875,25 @@ Orquestado y probado en `customer-journey-orchestrator.ts`:
 
 ### 26.2 Verification & External API Readiness
 - **Meta Marketing API & Google Ads API:** Architecture and campaign approval schema ready; live campaign publishing remains gated on `META_ACCESS_TOKEN`, Meta Pixel/CAPI credentials, and `GOOGLE_ADS_DEVELOPER_TOKEN`.
+
+
+---
+
+## 27. LIVE INFRASTRUCTURE COMPLETION: SUPABASE 134 TABLES & GHL RIDE/FLY PIPELINES (DECEMBER 2026)
+
+### 27.1 Supabase `ceroacien` (`upgxqqvsbgnwoybmwlsr`)
+- **Executed Migrations:** All 17 SQL migrations (`202611240001` through `202612030003`) reconciled and executed in Supabase SQL Editor.
+- **Verified Public Table Count:** **`134` public tables** verified via `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';`.
+- **Minor Non-Blocking SQL Notes (4 statements on pre-existing tables):**
+  - Pre-existing `public.restricted_health_records` lacked `user_id` for 2 legacy RLS policies.
+  - Pre-existing `public.outbox_events` lacked `processing_status` for `idx_outbox_events_status`.
+  - Pre-existing `public.booking_holds` lacked `status` for `idx_booking_holds_active`.
+  - `CREATE POLICY IF NOT EXISTS` syntax on `commercial_agreements` / `ledger_entries` (RLS itself is enabled on both tables).
+
+### 27.2 GoHighLevel `Ride or Fly` (`nSi7gzoDrZ5H3cw76kkC`) — Sales Pipelines Fixed
+- **Created & Verified Pipelines (5 stages each: `New Lead`, `Qualifying`, `Quote / Hold Active`, `Won - Confirmed`, `Lost / Closed`):**
+  - **`01 RIDE Sales`:** Pipeline ID `fJKzgqoUIsCGiChohKkv` (`GHL_RIDE_PIPELINE_ID` & `GHL_PIPELINE_ID` saved in Vercel Production).
+  - **`02 FLY Sales`:** Pipeline ID `uzcHyrOz3BO0ZYRUp9G6` (`GHL_FLY_PIPELINE_ID` saved in Vercel Production).
+- **Live Verification Evidence:**
+  - `GET /api/ghl/sync?listPipelines=1` returned `mode: "live_api_v2"` with `GHL_PIPELINE_ID: true`, `GHL_RIDE_PIPELINE_ID: true`, `GHL_FLY_PIPELINE_ID: true`, and all 4 location pipelines.
+  - `POST /api/ghl/sync` verified **live Contact Upsert (`v7ZoHqZXyJ2PYXSpG6U6`)** and **live Opportunity Creation (`CrnKRaOnIY9lPuwQ9aVJ`)**.
