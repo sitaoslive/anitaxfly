@@ -39,6 +39,7 @@ import { OperatorListingManager } from "@/components/ops/OperatorListingManager"
 import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
 import { CalendarHealthWidget } from "@/components/operations/CalendarHealthWidget";
 import { GrowMyBusinessPanel } from "@/components/operations/GrowMyBusinessPanel";
+import { PartnerDistributionStudio } from "@/components/operations/PartnerDistributionStudio";
 
 type ProviderSubTab = "inicio" | "reservas" | "calendario" | "experiencias" | "finanzas" | "membresia" | "equipo";
 
@@ -391,6 +392,7 @@ export default function ProviderDashboardWowPage() {
             </div>
 
             <GrowMyBusinessPanel organizationId={activeOrgId} />
+            <PartnerDistributionStudio partnerId={activeOrgId} />
           </div>
         )}
 

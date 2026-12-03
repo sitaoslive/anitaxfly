@@ -481,6 +481,12 @@ export default function SuperAdminCommandCenter3Page() {
             >
               <span>Growth OS (AI Ads)</span>
             </Link>
+            <Link
+              href="/admin/partner-distribution"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:border-[#F2C894] transition"
+            >
+              <span>Partner Distribution</span>
+            </Link>
             <button
               type="button"
               onClick={() => setAddPartnerWizardOpen(true)}

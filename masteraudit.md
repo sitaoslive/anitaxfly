@@ -897,3 +897,22 @@ Orquestado y probado en `customer-journey-orchestrator.ts`:
 - **Live Verification Evidence:**
   - `GET /api/ghl/sync?listPipelines=1` returned `mode: "live_api_v2"` with `GHL_PIPELINE_ID: true`, `GHL_RIDE_PIPELINE_ID: true`, `GHL_FLY_PIPELINE_ID: true`, and all 4 location pipelines.
   - `POST /api/ghl/sync` verified **live Contact Upsert (`v7ZoHqZXyJ2PYXSpG6U6`)** and **live Opportunity Creation (`CrnKRaOnIY9lPuwQ9aVJ`)**.
+
+
+---
+
+## 28. PARTNER DISTRIBUTION, STOREFRONTS, AFFILIATES & ENTITLEMENTS OS (DECEMBER 2026)
+
+### 28.1 Implemented Modules & Routes
+- **SQL Migration (`supabase/migrations/202612030004_partner_distribution_storefronts.sql`):** 15 RLS-protected tables (`partner_growth_plans`, `plan_entitlements`, `partner_plan_assignments`, `partner_entitlement_overrides`, `partner_storefronts`, `partner_storefront_versions`, `partner_public_slugs`, `partner_booking_links`, `dynamic_qr_codes`, `qr_scan_events`, `booking_widget_configs`, `attribution_policies`, `attribution_touchpoints`, `acquisition_commission_rules`, `referral_collections`).
+- **Domain Engine (`src/lib/domain/partner-distribution-os.ts`):**
+  - Idempotent Partner Digital Business Kit provisioner (`provisionDigitalBusinessKit`).
+  - Dynamic 30-key Entitlement Engine (`INITIAL_GROWTH_PLANS`: `marketplace`, `growth_partner`, `strategic_partner` + partner overrides + safe downgrade preserving historical bookings).
+  - Centralized Attribution & Source-Based Commission Split Engine (`resolveAttributionDecision`, `calculateAcquisitionCommissionSplit`) protecting existing marketplace customers, partner-referred customers, and blocking self-referrals.
+  - Open-redirect guard (`resolveSafeTargetUrl`) and signed widget snippet builder (`buildWidgetEmbedSnippet`).
+- **Live Storefronts, Links, QR, Widgets & Dashboards:**
+  - Public Storefronts: `/partner/[slug]`, `/en/partner/[slug]`, `/es/aliado/[slug]`
+  - Link-in-Bio: `/go/[slug]`, Smart Referral / QR Redirect: `/r/[code]`, Embeddable Widget: `/widget/[configId]`
+  - API: `GET/POST /api/distribution/os`
+  - UIs: `/admin/partner-distribution` (linked from `/admin/super`) and `PartnerDistributionStudio` inside `/provider/dashboard`
+  - Documentation: `docs/PARTNER_DISTRIBUTION_OS.md`
