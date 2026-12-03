@@ -43,6 +43,7 @@ export default function AnitaControlCenterPage() {
   const isEn = locale === "en";
 
   const [snapshot, setSnapshot] = useState<EngineSnapshot | null>(null);
+  const [anitaContext, setAnitaContext] = useState<"marketplace_admin" | "my_businesses" | "personal_services">("marketplace_admin");
   const [ownerFilter, setOwnerFilter] = useState<string>("all");
   const [availResult, setAvailResult] = useState<{
     effectiveCapacity: number;
@@ -148,6 +149,12 @@ export default function AnitaControlCenterPage() {
           >
             {isEn ? "Open QR Check-In" : "Abrir Check-In QR"}
           </Link>
+          <Link
+            href="/provider/today"
+            className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
+          >
+            {isEn ? "My Day at a Glance" : "Mi Día de un Vistazo"}
+          </Link>
         </div>
         <div className="flex items-center gap-2">
           <LanguageSwitcher compact />
@@ -162,6 +169,28 @@ export default function AnitaControlCenterPage() {
         </div>
       </div>
 
+      {/* Anita 3-Role Context Switcher (Section 51) */}
+      <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#0f1b22]/80 p-2 text-xs">
+        {[
+          { id: "marketplace_admin", labelEn: "Marketplace Administration", labelEs: "Administración del Marketplace" },
+          { id: "my_businesses", labelEn: "My Business Operations (Cero a Cien & Skyfly)", labelEs: "Mis Negocios (Cero a Cien y Skyfly)" },
+          { id: "personal_services", labelEn: "My Personal Services (Cross-Business Lock)", labelEs: "Mis Servicios Personales (Bloqueo Cruzado)" },
+        ].map((ctx) => (
+          <button
+            key={ctx.id}
+            type="button"
+            onClick={() => setAnitaContext(ctx.id as typeof anitaContext)}
+            className={`rounded-xl px-4 py-2 font-bold transition ${
+              anitaContext === ctx.id
+                ? "bg-[#F2C894] text-[#0a1116]"
+                : "text-[#E6EEF2]/75 hover:bg-white/5"
+            }`}
+          >
+            {isEn ? ctx.labelEn : ctx.labelEs}
+          </button>
+        ))}
+      </div>
+
       {/* Section 1: My Businesses / Mis Negocios */}
       <section className="mb-8">
         <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F2C894]">
@@ -169,7 +198,9 @@ export default function AnitaControlCenterPage() {
           {isEn ? "My Businesses & Marketplace Organizations" : "Mis Negocios y Organizaciones del Marketplace"}
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {(snapshot?.organizations ?? []).map((org) => (
+          {(snapshot?.organizations ?? [])
+            .filter((org) => (anitaContext === "my_businesses" ? org.isFounderBusiness : true))
+            .map((org) => (
             <div
               key={org.id}
               className="rounded-3xl border border-white/10 bg-[#0f1b22]/80 p-5 text-xs"
