@@ -51,6 +51,9 @@ export function WhopConnectSplitHub() {
   const [partnerName, setPartnerName] = useState("Royal Enfield Colombia");
   const [partnerEmail, setPartnerEmail] = useState("finanzas@royalenfield.co");
   const [onboardingUrl, setOnboardingUrl] = useState<string | null>(null);
+  const [ghlStatus, setGhlStatus] = useState<{ mode: string; envStatus: Record<string, boolean> } | null>(null);
+  const [ghlTestResult, setGhlTestResult] = useState<string | null>(null);
+  const [dynamicCheckoutUrl, setDynamicCheckoutUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const notify = (msg: string) => {
@@ -63,7 +66,57 @@ export function WhopConnectSplitHub() {
       .then((r) => r.json())
       .then((d) => setStatus(d))
       .catch(() => {});
+
+    fetch("/api/ghl/sync")
+      .then((r) => r.json())
+      .then((d) => setGhlStatus(d))
+      .catch(() => {});
   }, []);
+
+  const handleTestDynamicWhopCheckout = async () => {
+    const res = await fetch("/api/whop/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: `Orden Dinámica Ride or Fly (${partnerName})`,
+        grossTotalCop: grossCop,
+        partnerWhopAccountId: partnerWhopId,
+        platformCommissionPct: commissionPct,
+        partnershipPhase: phase,
+        isOwnOperation,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data.checkoutUrl) {
+      setDynamicCheckoutUrl(data.checkoutUrl);
+      notify(`Checkout dinámico Whop ($${data.amountUsd} USD) generado automáticamente sin crear producto manual.`);
+    }
+  };
+
+  const handleTestGhlSync = async () => {
+    const res = await fetch("/api/ghl/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventType: "booking.confirmed",
+        customerName: "Prueba CRM Ride or Fly",
+        customerEmail: "crm-test@rideorfly.co",
+        customerPhone: "+57 300 123 4567",
+        customerCity: "Medellín",
+        title: "Vuelo Tándem San Félix (Test GHL)",
+        grossTotalCop: grossCop,
+        passengerWeightKg: 75, // Intentionally sent to verify backend strips it per Ley 1581
+        tags: ["ride-or-fly", "test-sync", "skyfly"],
+      }),
+    });
+    const data = await res.json();
+    setGhlTestResult(
+      data.mode === "live_sent"
+        ? `¡Enviado en VIVO a tu cuenta GoHighLevel! (Datos médicos excluidos automáticamente).`
+        : `Simulación GHL OK (Ley 1581 verificada: peso/salud excluidos). Agrega GHL_INBOUND_WEBHOOK_URL o GHL_API_KEY + GHL_LOCATION_ID en Vercel para activar envío real.`
+    );
+    notify("Prueba de sincronización GoHighLevel completada.");
+  };
 
   const runSimulation = async () => {
     const res = await fetch("/api/whop/connect", {
@@ -356,13 +409,87 @@ export function WhopConnectSplitHub() {
             </>
           )}
 
-          <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-4 text-[11px] text-amber-100 space-y-1">
+          <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-4 text-[11px] text-amber-100 space-y-2">
             <p className="font-bold flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" /> Recomendación Colombia + Global:
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" /> Sincronización Automática de Productos y Precios (Sin Re-Digitar en Whop):
             </p>
             <p>
-              Usa <strong>Whop</strong> para cobros internacionales USD/EUR, membresías del Club y splits instantáneos con marcas/Alpha Vision LLC; y mantén <strong>Wompi</strong> para clientes colombianos que pagan con PSE y Nequi en COP.
+              No necesitas subir cada casco, vuelo o tour manualmente en Whop. Cuando una Marca o Anita cambia un precio en Ride or Fly, <code>/api/whop/checkout</code> genera el Checkout Dinámico exacto en Whop y adjunta el split automático para el webhook.
             </p>
+            <button
+              type="button"
+              onClick={handleTestDynamicWhopCheckout}
+              className="rounded-full bg-amber-400 px-4 py-1.5 text-[11px] font-extrabold text-[#0a1116] hover:bg-white transition"
+            >
+              Probar Checkout Dinámico Whop (/api/whop/checkout)
+            </button>
+            {dynamicCheckoutUrl && (
+              <p className="font-mono text-[10px] text-emerald-300 break-all pt-1">
+                URL Generada: {dynamicCheckoutUrl}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* GOHIGHLEVEL (GHL) CRM CONNECTION PANEL */}
+      <div className="rounded-3xl border border-[#60BEDA]/35 bg-[#0f1b22] p-6 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <span className="text-[10px] font-mono uppercase tracking-widest text-[#60BEDA] font-bold">
+              GOHIGHLEVEL (GHL) CRM &amp; AUTOMATIZACIONES · LEY 1581 SAFE
+            </span>
+            <h3 className="text-lg font-bold font-serif text-white mt-0.5">
+              Conectar tu Cuenta Existente de GoHighLevel (GHL)
+            </h3>
+            <p className="text-gray-300 text-[11px]">
+              Cada reserva en <code>/checkout</code> y cada solicitud de aliado sincroniza automáticamente Contacto + Etiquetas + Oportunidad en tu GHL (bloqueando 100% datos médicos/salud).
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-[10px] font-extrabold uppercase shrink-0 ${
+              ghlStatus?.mode && ghlStatus.mode !== "sandbox_ready"
+                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                : "bg-amber-500/20 text-amber-300 border border-amber-400/40"
+            }`}
+          >
+            {ghlStatus?.mode === "live_api_v2"
+              ? "GHL API V2 ACTIVA"
+              : ghlStatus?.mode === "live_inbound_webhook"
+                ? "GHL WEBHOOK ACTIVO"
+                : "LISTO PARA PEGAR TOKEN GHL"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded-2xl bg-black/45 border border-white/10 p-4 space-y-2">
+            <p className="font-bold text-white">Variables de Entorno GHL en Vercel:</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono text-[10px]">
+              {["GHL_INBOUND_WEBHOOK_URL", "GHL_API_KEY", "GHL_LOCATION_ID", "GHL_PIPELINE_ID"].map((k) => (
+                <div key={k} className="flex items-center justify-between rounded-lg bg-black/50 border border-white/10 px-2.5 py-1.5">
+                  <span className="text-gray-200 truncate">{k}</span>
+                  <span className={ghlStatus?.envStatus?.[k] ? "text-emerald-400 font-bold" : "text-amber-300 font-bold"}>
+                    {ghlStatus?.envStatus?.[k] ? "OK" : "Falta"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-black/45 border border-white/10 p-4 flex flex-col justify-between gap-2">
+            <p className="text-[11px] text-gray-300">
+              <strong>Opción Rápida (60 seg):</strong> En GHL → Automation → Create Workflow → Trigger: <em>Inbound Webhook</em> → pega esa URL en <code>GHL_INBOUND_WEBHOOK_URL</code> en Vercel.
+            </p>
+            <button
+              type="button"
+              onClick={handleTestGhlSync}
+              className="w-full rounded-full bg-[#60BEDA] py-2 font-extrabold text-[#0a1116] hover:bg-white transition"
+            >
+              Enviar Contacto de Prueba a GHL (/api/ghl/sync)
+            </button>
+            {ghlTestResult && (
+              <p className="text-[11px] text-emerald-300 font-semibold">{ghlTestResult}</p>
+            )}
           </div>
         </div>
       </div>

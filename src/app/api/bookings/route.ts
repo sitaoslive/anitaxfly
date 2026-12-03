@@ -119,6 +119,26 @@ export async function POST(req: NextRequest) {
 
     serverBookings = [record, ...serverBookings];
 
+    // Privacy-safe commercial sync to GoHighLevel (ZERO medical/weight fields transmitted)
+    fetch(new URL("/api/ghl/sync", req.url).toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventType: bookingKind === "shop_order" ? "shop.order_paid" : "booking.confirmed",
+        customerName: record.customerName,
+        customerEmail: record.customerEmail,
+        customerPhone: record.customerPhone,
+        customerCity: record.customerCity,
+        title: record.title,
+        grossTotalCop: record.grossTotalCop,
+        tags: [
+          "ride-or-fly",
+          bookingKind,
+          record.isClubMember ? "club-member" : "standard-client",
+        ],
+      }),
+    }).catch(() => {});
+
     return NextResponse.json({
       success: true,
       message: `Reserva/Pedido ${record.id} confirmado y enrutado a todos los paneles en tiempo real.`,
