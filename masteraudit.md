@@ -855,3 +855,23 @@ Orquestado y probado en `customer-journey-orchestrator.ts`:
 ### 25.2 Verification Evidence
 - **Vitest Suite:** `24 passed (24)` test files, `141 passed (141)` tests (including `marketplace-operations-os.test.ts` covering Scenarios A–T).
 - **Remaining External Blockers (unchanged):** Live Google/Microsoft OAuth credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), Meta WABA, Wompi/Whop live keys, and executing `supabase/migrations/*.sql` in Supabase SQL Editor.
+
+
+---
+
+## 26. GROWTH OS, 6-AGENT AI ADVERTISING & BOOKING DISTRIBUTION (DECEMBER 2026)
+
+### 26.1 Modules & Capabilities Implemented
+- **Reversible SQL Migration (`supabase/migrations/202612030003_growth_os_ads_attribution.sql`):** `growth_budget_rules`, `ad_campaigns`, `partner_marketing_wallets`, `partner_marketing_requests`, `ai_marketing_proposals`, `booking_attributions` with RLS and rollback script.
+- **Growth OS Engine (`src/lib/domain/growth-os-engine.ts`):**
+  - **10-Factor Ad Budget Distribution (`scoreExperienceForAdSpend`):** Evaluates capacity, margin, CAC, conversion, reviews, seasonality, weather, cancellations, partner contributions, and new partner status; auto-pauses when capacity or weather is unavailable.
+  - **6-Agent AI Advertising Department (`generateSixAgentMarketingProposal`):** Market Intelligence, Creative (EN & ES), Media Buyer, Revenue, Conversion, and Capacity agents — all gated by `requiresHumanApproval = true` and configurable daily/monthly spending caps.
+  - **Intelligent Booking Distribution (`rankProvidersForBookingDistribution`):** Matches customers to qualified & available instructors/pilots; enforces hard guarantee that paid marketing boost **never** overrides safety qualifications or customer's explicit instructor selection.
+  - **Privacy-Safe Attribution & Configurable Unit Economics (`buildPrivacySafeAttribution`, `simulateMarketplaceUnitEconomics`, `EXPANSION_PHASES`).**
+- **APIs & UIs:**
+  - `GET/POST /api/growth/os`
+  - `/admin/growth-os` (linked from `/admin/super`): Ecosystem diagram, 10-factor ad distribution, 6-agent approval queue, booking distribution simulator, illustrative unit economics, and 5-phase expansion roadmap.
+  - `GrowMyBusinessPanel` (`src/components/operations/GrowMyBusinessPanel.tsx`) integrated into `/provider/dashboard`: Self-service partner marketing center requiring zero Meta/Google Ads expertise.
+
+### 26.2 Verification & External API Readiness
+- **Meta Marketing API & Google Ads API:** Architecture and campaign approval schema ready; live campaign publishing remains gated on `META_ACCESS_TOKEN`, Meta Pixel/CAPI credentials, and `GOOGLE_ADS_DEVELOPER_TOKEN`.
