@@ -916,3 +916,20 @@ Orquestado y probado en `customer-journey-orchestrator.ts`:
   - API: `GET/POST /api/distribution/os`
   - UIs: `/admin/partner-distribution` (linked from `/admin/super`) and `PartnerDistributionStudio` inside `/provider/dashboard`
   - Documentation: `docs/PARTNER_DISTRIBUTION_OS.md`
+
+
+---
+
+## 29. UNIVERSAL PARTNER CONNECT, INTEGRATION COMMAND CENTER & N8N/GHL AUDIT (DECEMBER 2026)
+
+### 29.1 Implemented Modules & Routes
+- **SQL Migration (`supabase/migrations/202612030005_universal_connect_integrations.sql`):** `partner_invitations`, `partner_connection_requirements`, `partner_integrations`, `integration_diagnostics_log`, `n8n_workflow_audit_registry`, `integration_dead_letter_queue` (all RLS-protected).
+- **Universal Connect & Audit Engine (`src/lib/domain/universal-connect-engine.ts`):**
+  - Role-adaptive onboarding checklists across all 20 partner types + multi-role support (`buildPartnerConnectChecklist`).
+  - High-entropy, zero-PII invitation lifecycle (`UniversalConnectOS`: create, validate, accept, revoke, loop prevention `shouldProcessExternalEvent`).
+  - Honest Integration Audit Register (`buildIntegrationAuditRegister`), Google/Microsoft OAuth URL builders (`buildCalendarOAuthStart`), Apple Calendar ICS capability disclosure (`APPLE_CALENDAR_CAPABILITY`), and Wompi Pagos a Terceros vs Whop payout rail router (`selectPayoutOnboardingRail`).
+- **APIs & UIs:**
+  - `GET/POST /api/connect/os` (with safe read-only live diagnostics `run_diagnostics`)
+  - `/connect/[token]` (`/connect/demo` — Fly or Ride Connect guided onboarding UI)
+  - `/admin/integrations` (Anita's Integration Health monitor + Run Diagnostics + 1-Link Invitation Generator, linked from `/admin/super`)
+  - Documentation: `docs/MASTER_INTEGRATION_AUDIT.md`

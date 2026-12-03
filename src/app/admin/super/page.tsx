@@ -487,6 +487,12 @@ export default function SuperAdminCommandCenter3Page() {
             >
               <span>Partner Distribution</span>
             </Link>
+            <Link
+              href="/admin/integrations"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 transition"
+            >
+              <span>Integrations Health</span>
+            </Link>
             <button
               type="button"
               onClick={() => setAddPartnerWizardOpen(true)}
