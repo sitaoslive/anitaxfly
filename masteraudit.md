@@ -933,3 +933,7 @@ Orquestado y probado en `customer-journey-orchestrator.ts`:
   - `/connect/[token]` (`/connect/demo` — Fly or Ride Connect guided onboarding UI)
   - `/admin/integrations` (Anita's Integration Health monitor + Run Diagnostics + 1-Link Invitation Generator, linked from `/admin/super`)
   - Documentation: `docs/MASTER_INTEGRATION_AUDIT.md`
+
+### 29.2 Live Supabase Execution Update
+- Executed `202612030004_partner_distribution_storefronts.sql` (15 tables) and `202612030005_universal_connect_integrations.sql` (6 tables) cleanly (`HTTP 201`, `0` errors) in Supabase `ceroacien` (`upgxqqvsbgnwoybmwlsr`).
+- **Verified Final Public Table Count:** **`155` public tables** (`SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';` -> `155`, up from `134`).
