@@ -3,9 +3,15 @@ import "./globals.css";
 import { PrototypeToolbar } from "@/components/design-system/PrototypeToolbar";
 
 export const metadata: Metadata = {
-  title: "Adventure OS 2027 · Cero a Cien Academy × XKY FLY",
+  title: "Ride or Fly · Cero a Cien Academy × XKY FLY",
   description:
     "Ecosistema digital de experiencias de motociclismo Cero a Cien Academy y vuelos tándem en parapente XKY FLY, por Dra. Anita Ruiz O.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Ride or Fly",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {

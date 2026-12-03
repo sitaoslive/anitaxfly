@@ -13,6 +13,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { formatCop } from "@/lib/domain/types";
+import { ScannableQrCard } from "@/components/ops/ScannableQrCard";
 import {
   BookingOrderKind,
   INITIAL_LIVE_BOOKINGS,
@@ -45,6 +46,7 @@ export function LiveBookingsDispatchPanel({
   const [bookings, setBookings] = useState<LiveBookingOrderRecord[]>(INITIAL_LIVE_BOOKINGS);
   const [trackingMap, setTrackingMap] = useState<Record<string, string>>({});
   const [noteMap, setNoteMap] = useState<Record<string, string>>({});
+  const [expandedQrId, setExpandedQrId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const notify = (msg: string) => {
@@ -153,13 +155,23 @@ export function LiveBookingsDispatchPanel({
           </h3>
           <p className="text-[11px] text-gray-400">{heading.subtitle}</p>
         </div>
-        <Link
-          href={role === "brand" ? "/shop" : "/checkout"}
-          className="inline-flex items-center gap-1 rounded-full bg-[#F2C894]/15 border border-[#F2C894]/40 px-3 py-1.5 text-[10px] font-bold text-[#F2C894] hover:bg-[#F2C894] hover:text-[#0a1116] transition"
-        >
-          {role === "brand" ? "Probar Compra en /shop" : "+ Nueva Reserva Demo"}
-          <ExternalLink className="w-3 h-3" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {(role === "pilot" || role === "instructor" || role === "tour_operator") && (
+            <Link
+              href="/checkin"
+              className="inline-flex items-center gap-1 rounded-full bg-[#60BEDA] px-3 py-1.5 text-[10px] font-extrabold text-[#0a1116] hover:bg-white transition"
+            >
+              <QrCode className="w-3.5 h-3.5" /> Abrir Escáner Cámara QR
+            </Link>
+          )}
+          <Link
+            href={role === "brand" ? "/shop" : "/checkout"}
+            className="inline-flex items-center gap-1 rounded-full bg-[#F2C894]/15 border border-[#F2C894]/40 px-3 py-1.5 text-[10px] font-bold text-[#F2C894] hover:bg-[#F2C894] hover:text-[#0a1116] transition"
+          >
+            {role === "brand" ? "Probar Compra en /shop" : "+ Nueva Reserva Demo"}
+            <ExternalLink className="w-3 h-3" />
+          </Link>
+        </div>
       </div>
 
       {toast && (
@@ -206,15 +218,29 @@ export function LiveBookingsDispatchPanel({
                     </p>
                   </div>
 
-                  <div className="text-right font-mono shrink-0">
+                  <div className="text-right font-mono shrink-0 space-y-1">
                     <span className="text-sm font-extrabold text-[#F2C894] block">
                       {formatCop(b.grossTotalCop)}
                     </span>
-                    <span className="text-[10px] text-gray-400 flex items-center justify-end gap-1">
-                      <QrCode className="w-3 h-3 text-[#60BEDA]" /> {b.qrToken}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedQrId(expandedQrId === b.id ? null : b.id)}
+                      className="text-[10px] text-[#60BEDA] hover:text-white inline-flex items-center justify-end gap-1 font-bold underline"
+                    >
+                      <QrCode className="w-3 h-3" /> {expandedQrId === b.id ? "Ocultar QR" : `Ver QR (${b.qrToken})`}
+                    </button>
                   </div>
                 </div>
+
+                {expandedQrId === b.id && (
+                  <ScannableQrCard
+                    qrToken={b.qrToken}
+                    bookingId={b.id}
+                    title={b.title}
+                    scheduledDate={b.scheduledDate}
+                    compact
+                  />
+                )}
 
                 {/* Live Updates Visible to Customer & Admin */}
                 {b.mediaDeliveredUrl && (

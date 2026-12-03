@@ -54,6 +54,7 @@ import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar
 import { SponsorShowcaseBanner } from "@/components/public/SponsorShowcaseBanner";
 import { GlobalDestinationHubSection } from "@/components/public/GlobalDestinationHubSection";
 import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
+import { PwaInstallButton } from "@/components/pwa/PwaInstallBanner";
 import { formatCop } from "@/lib/domain/types";
 import { generateDigitalClubCard } from "@/lib/domain/club-membership";
 
@@ -181,7 +182,8 @@ export default function AuthenticatedCustomerAppPage() {
                 Bienvenido, {digitalCard.memberName}
               </h1>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <PwaInstallButton />
               <Link
                 href="/checkout"
                 className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] text-xs font-extrabold shadow-lg hover:bg-white transition"

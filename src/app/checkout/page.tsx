@@ -22,6 +22,7 @@ import {
 import { Navbar } from "@/components/design-system/Navbar";
 import { Footer } from "@/components/design-system/Footer";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
+import { ScannableQrCard } from "@/components/ops/ScannableQrCard";
 import { EXPERIENCES_CATALOG } from "@/lib/data/demo-catalog";
 import { INITIAL_TOURS_CATALOG, TourItinerary } from "@/lib/domain/tours-and-upsells";
 import { formatCop } from "@/lib/domain/types";
@@ -299,19 +300,13 @@ function CheckoutContent() {
               </p>
             </div>
 
-            {/* QR Boarding Pass Card */}
-            <div className="rounded-2xl border border-[#F2C894]/40 bg-gradient-to-br from-[#172B21] to-[#0a1116] p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="space-y-1">
-                <span className="text-[10px] font-mono uppercase text-[#F2C894] font-bold">CÓDIGO QR DE ACCESO / SEGUIMIENTO</span>
-                <p className="font-mono text-lg font-extrabold text-white">{confirmedBooking.qrToken}</p>
-                <p className="text-gray-300">Operador: <strong>{confirmedBooking.providerOrBrandName}</strong></p>
-                <p className="text-gray-400">Agenda / Envío: {confirmedBooking.scheduledDate} · Puntos ganados: <strong className="text-emerald-300">+{confirmedBooking.pointsEarned} pts</strong></p>
-              </div>
-              <div className="rounded-2xl bg-white p-3 text-[#0a1116] flex flex-col items-center">
-                <QrCode className="w-14 h-14" />
-                <span className="font-mono text-[9px] font-bold mt-1">{confirmedBooking.id}</span>
-              </div>
-            </div>
+            {/* Real ISO-Standard Scannable QR Boarding Pass */}
+            <ScannableQrCard
+              qrToken={confirmedBooking.qrToken}
+              bookingId={confirmedBooking.id}
+              title={confirmedBooking.title}
+              scheduledDate={confirmedBooking.scheduledDate}
+            />
 
             {/* Transparent Financial Allocation */}
             <div className="rounded-2xl bg-black/40 border border-white/10 p-4 space-y-2 font-mono text-[11px]">

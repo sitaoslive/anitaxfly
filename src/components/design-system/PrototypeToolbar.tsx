@@ -83,6 +83,7 @@ const DEMO_ROUTES: DemoRouteItem[] = [
   { num: "45", label: "Tienda Oficial & Merch", href: "/shop", group: "Tienda", category: "client" },
   { num: "46", label: "Checkout Unificado", href: "/checkout", group: "Pago", category: "client" },
   { num: "47", label: "Client Desktop & Mobile Web App", href: "/app", group: "Web App", category: "client", featured: true },
+  { num: "47B", label: "Escáner QR Check-In (/checkin)", href: "/checkin", group: "QR", category: "partners", featured: true },
   { num: "48", label: "Ficha Experiencia (Moto)", href: "/experiencias/experiencia-cero-a-cien", group: "Detalle", category: "client" },
   { num: "49", label: "Ficha Voladero (San Félix)", href: "/skyfly/voladeros/san-felix", group: "Detalle", category: "client" },
   { num: "50", label: "Health & Safety Pass", href: "/health-pass", group: "Seguridad", category: "client" },
