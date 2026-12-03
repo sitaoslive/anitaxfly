@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Menu, X, User, ShoppingBag, Shield } from "lucide-react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { LanguageSwitcher } from "@/components/design-system/LanguageSwitcher";
 
 interface NavbarProps {
   variant?: "ecosystem" | "cero-a-cien" | "skyfly";
@@ -10,6 +12,7 @@ interface NavbarProps {
 
 export function Navbar({ variant = "ecosystem" }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { t } = useI18n();
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#BDCCD4]/15 bg-[#0a1116]/90 backdrop-blur-xl">
@@ -56,48 +59,45 @@ export function Navbar({ variant = "ecosystem" }: NavbarProps) {
           )}
         </div>
 
-        <nav className="hidden items-center gap-5 text-xs font-medium tracking-wide text-[#BDCCD4] md:flex">
+        <nav className="hidden items-center gap-4 text-xs font-medium tracking-wide text-[#BDCCD4] md:flex">
           <Link href="/explore" className="transition hover:text-white font-bold">
-            Explorar
+            {t.nav.explore}
           </Link>
           <Link href="/club" className="flex items-center gap-1 font-extrabold text-[#D1B77A] hover:text-white transition">
-            <span>Club</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-[#D1B77A] text-[#0a1116] text-[9px] font-extrabold">NEW</span>
-          </Link>
-          <Link href="/last-minute" className="transition hover:text-[#88C7A4]">
-            Drops
+            <span>{t.nav.club}</span>
           </Link>
           <Link href="/cero-a-cien" className="transition hover:text-[#f8719d]">
-            Cero a Cien
+            {t.nav.moto}
           </Link>
           <Link href="/skyfly" className="transition hover:text-[#d88be3]">
-            Skyfly
+            {t.nav.fly}
           </Link>
           <Link href="/tours" className="transition hover:text-white">
-            Tours
+            {t.nav.tours}
           </Link>
           <Link href="/shop" className="transition hover:text-white">
-            Tienda
+            {t.nav.shop}
           </Link>
           <Link href="/app" className="transition hover:text-[#60BEDA] font-bold">
-            Web App
+            {t.nav.webApp}
           </Link>
           <Link href="/advertise" className="transition hover:text-[#F2C894]">
-            Anunciar
+            {t.nav.advertise}
           </Link>
           <Link href="/admin/super" className="flex items-center gap-1 text-[#F2C894] transition hover:text-white font-bold">
             <Shield className="h-3.5 w-3.5" />
-            Super Admin
+            {t.nav.superAdmin}
           </Link>
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
+          <LanguageSwitcher compact />
           <Link
             href="/passport"
             className="flex items-center gap-1.5 rounded-full border border-[#BDCCD4]/25 px-3.5 py-1.5 text-xs font-medium text-[#F7F9FA] transition hover:border-[#178FAF] hover:bg-[#178FAF]/15"
           >
             <User className="h-3.5 w-3.5" />
-            Mi Pasaporte
+            {t.nav.passport}
           </Link>
           <Link
             href="/checkout"
@@ -110,7 +110,7 @@ export function Navbar({ variant = "ecosystem" }: NavbarProps) {
             }`}
           >
             <ShoppingBag className="h-3.5 w-3.5" />
-            Reservar
+            {t.nav.bookNow}
           </Link>
         </div>
 
@@ -126,6 +126,10 @@ export function Navbar({ variant = "ecosystem" }: NavbarProps) {
 
       {mobileOpen && (
         <div className="border-t border-[#BDCCD4]/15 bg-[#0a1116] px-4 py-4 md:hidden">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-mono uppercase text-gray-400">Language / Idioma</span>
+            <LanguageSwitcher />
+          </div>
           <div className="flex flex-col gap-2 text-sm text-[#BDCCD4]">
             <Link href="/" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-2 hover:bg-white/5">
               Inicio Ecosistema

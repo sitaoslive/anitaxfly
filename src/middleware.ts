@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { resolveLocale } from "@/lib/i18n/locale-detector";
 
 /**
  * RIDE OR FLY — EDGE ROUTE PROTECTION & RBAC MIDDLEWARE (P0-01)
@@ -29,6 +30,43 @@ const PROTECTED_ROUTES = [
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // 0. Resolve locale via IP-country & cookie priority (never stores raw IP)
+  const pathExplicitLocale =
+    pathname === "/en" || pathname.startsWith("/en/")
+      ? "en"
+      : pathname === "/es" || pathname.startsWith("/es/")
+        ? "es"
+        : null;
+
+  const { locale } = resolveLocale({
+    explicitSessionLocale: pathExplicitLocale || request.cookies.get("rof_locale_explicit")?.value,
+    savedCookieLocale: request.cookies.get("rof_locale")?.value,
+    ipCountryCode:
+      request.headers.get("x-vercel-ip-country") ||
+      request.headers.get("cf-ipcountry") ||
+      request.headers.get("x-country-code"),
+    acceptLanguageHeader: request.headers.get("accept-language"),
+  });
+
+  const attachLocaleCookie = (res: NextResponse) => {
+    if (!request.cookies.get("rof_locale")?.value || pathExplicitLocale) {
+      res.cookies.set("rof_locale", locale, {
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+        sameSite: "lax",
+      });
+    }
+    if (pathExplicitLocale) {
+      res.cookies.set("rof_locale_explicit", pathExplicitLocale, {
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+        sameSite: "lax",
+      });
+    }
+    res.headers.set("X-RideOrFly-Locale", locale);
+    return res;
+  };
+
   // 1. Allow public static assets and auth callback routes unconditionally
   if (
     pathname.startsWith("/_next") ||
@@ -39,13 +77,13 @@ export function middleware(request: NextRequest) {
     pathname === "/admin/login" ||
     pathname === "/login"
   ) {
-    return NextResponse.next();
+    return attachLocaleCookie(NextResponse.next());
   }
 
   // 2. Check if route is protected
   const matchingRule = PROTECTED_ROUTES.find((rule) => pathname.startsWith(rule.prefix));
   if (!matchingRule) {
-    return NextResponse.next();
+    return attachLocaleCookie(NextResponse.next());
   }
 
   // 3. Extract Session Tokens
@@ -144,15 +182,24 @@ export function middleware(request: NextRequest) {
   response.headers.set("X-RateLimit-Remaining", "99");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
 
-  return response;
+  return attachLocaleCookie(response);
 }
 
 export const config = {
   matcher: [
+    "/",
+    "/en/:path*",
+    "/es/:path*",
+    "/explore",
+    "/experiencias/:path*",
+    "/tours",
+    "/shop",
+    "/checkout",
     "/admin/:path*",
     "/pilot/:path*",
     "/instructor/:path*",
     "/brand/:path*",
+    "/sponsor/:path*",
     "/provider/:path*",
     "/passport/:path*",
   ],

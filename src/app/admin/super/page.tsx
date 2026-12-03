@@ -43,6 +43,9 @@ import { MasterFlowVisualizer } from "@/components/admin/MasterFlowVisualizer";
 import { SuperAdminCatalogEditor } from "@/components/admin/SuperAdminCatalogEditor";
 import { BusinessStudioOverview } from "@/components/admin/BusinessStudioOverview";
 import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
+import { AddNewPartnerWizard } from "@/components/admin/AddNewPartnerWizard";
+import { LanguageSwitcher } from "@/components/design-system/LanguageSwitcher";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import {
   INITIAL_LIVE_APPLICATIONS,
   INITIAL_LIVE_SPONSORSHIPS,
@@ -92,11 +95,13 @@ const SUPER_ADMIN_COMMANDS: QuickCommandItem[] = [
 
 export default function SuperAdminCommandCenter3Page() {
   const router = useRouter();
+  const { t } = useI18n();
   const [activeArea, setActiveArea] = useState<string>("business_studio");
   const [searchCommand, setSearchCommand] = useState<string>("");
   const [commandOpen, setCommandOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [quickInviteModal, setQuickInviteModal] = useState<boolean>(false);
+  const [addPartnerWizardOpen, setAddPartnerWizardOpen] = useState<boolean>(false);
   const [inviteeName, setInviteeName] = useState("");
   const [inviteeRole, setInviteeRole] = useState("pilot");
   const [inviteeContact, setInviteeContact] = useState("");
@@ -463,19 +468,34 @@ export default function SuperAdminCommandCenter3Page() {
 
           {/* Quick Actions */}
           <div className="flex flex-wrap items-center gap-2">
+            <LanguageSwitcher compact />
+            <button
+              type="button"
+              onClick={() => setAddPartnerWizardOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#F2C894] px-4 py-2 text-xs font-extrabold text-[#0a1116] shadow-lg hover:bg-white transition"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>{t.admin.addPartnerBtn}</span>
+            </button>
             <button
               type="button"
               onClick={() => setQuickInviteModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#F2C894] px-4 py-2 text-xs font-bold text-[#0a1116] shadow-lg hover:bg-white transition"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/10 transition"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Invitar Colaborador</span>
+              <span>Invitar</span>
             </button>
             <Link
               href="/admin/revenue"
               className="rounded-full border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/10 transition"
             >
               Revenue OS
+            </Link>
+            <Link
+              href="/admin/alpha-vision"
+              className="rounded-full border border-[#60BEDA]/40 bg-[#60BEDA]/10 px-3.5 py-2 text-xs font-bold text-[#60BEDA] hover:bg-[#60BEDA] hover:text-[#0a1116] transition"
+            >
+              Alpha Vision
             </Link>
             <Link
               href="/tutorial"
@@ -1290,6 +1310,18 @@ export default function SuperAdminCommandCenter3Page() {
         )}
 
       </div>
+
+      {/* ADD NEW PARTNER GUIDED WIZARD MODAL (NUEVO ALIADO) */}
+      {addPartnerWizardOpen && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <AddNewPartnerWizard
+            onClose={() => setAddPartnerWizardOpen(false)}
+            onCreated={(partner) => {
+              showToast(`Aliado "${partner.partnerName}" (${partner.lifecycleState}) registrado.`);
+            }}
+          />
+        </div>
+      )}
 
       {/* MODAL UNIVERSAL INVITATION WIZARD */}
       {quickInviteModal && (

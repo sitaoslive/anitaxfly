@@ -26,6 +26,7 @@ import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar
 import { Navbar } from "@/components/design-system/Navbar";
 import { SponsorShowcaseBanner } from "@/components/public/SponsorShowcaseBanner";
 import { GlobalDestinationHubSection } from "@/components/public/GlobalDestinationHubSection";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { EXPERIENCES_CATALOG } from "@/lib/data/demo-catalog";
 import { INITIAL_TOURS_CATALOG, TourItinerary } from "@/lib/domain/tours-and-upsells";
 import { formatCop } from "@/lib/domain/types";
@@ -43,9 +44,14 @@ import {
 } from "@/lib/data/live-platform-store";
 
 export default function ExploreMarketplaceWowPage() {
+  const { t, locale } = useI18n();
   const [universe, setUniverse] = useState<"all" | "ride" | "fly" | "tours" | "shop">("all");
   const [search, setSearch] = useState("");
   const [selectedCity, setSelectedCity] = useState("all");
+  const [beginnerOnly, setBeginnerOnly] = useState(false);
+  const [equipmentOnly, setEquipmentOnly] = useState(false);
+  const [maxPriceCop, setMaxPriceCop] = useState<number>(2000000);
+  const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [compareItems, setCompareItems] = useState<string[]>([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
 
@@ -118,9 +124,25 @@ export default function ExploreMarketplaceWowPage() {
         item.city.toLowerCase().includes(search.toLowerCase()) ||
         item.category.toLowerCase().includes(search.toLowerCase());
       const matchCity = selectedCity === "all" || item.city.toLowerCase() === selectedCity.toLowerCase();
-      return matchUniverse && matchSearch && matchCity;
+      const matchBeginner =
+        !beginnerOnly ||
+        item.level.toLowerCase().includes("cero") ||
+        item.level.toLowerCase().includes("sin") ||
+        item.level.toLowerCase().includes("principiante") ||
+        item.level.toLowerCase().includes("todos");
+      const matchEquipment =
+        !equipmentOnly ||
+        item.includes.some((inc) =>
+          inc.toLowerCase().includes("equipo") ||
+          inc.toLowerCase().includes("casco") ||
+          inc.toLowerCase().includes("moto") ||
+          inc.toLowerCase().includes("arnés") ||
+          inc.toLowerCase().includes("vuelo")
+        );
+      const matchPrice = !item.basePriceCop || item.basePriceCop <= maxPriceCop;
+      return matchUniverse && matchSearch && matchCity && matchBeginner && matchEquipment && matchPrice;
     });
-  }, [universe, search, selectedCity]);
+  }, [universe, search, selectedCity, beginnerOnly, equipmentOnly, maxPriceCop]);
 
   const experiencesToCompare = EXPERIENCES_CATALOG.filter((e) => compareItems.includes(e.id));
 
@@ -138,10 +160,10 @@ export default function ExploreMarketplaceWowPage() {
               TWO WORLDS. ONE FREEDOM.
             </span>
             <h1 className="text-4xl md:text-6xl font-bold font-serif tracking-tight text-white">
-              Go somewhere you&apos;ve never been.
+              {t.explore.title}
             </h1>
             <p className="text-xs md:text-sm text-gray-300 max-w-xl mx-auto leading-relaxed">
-              Thousands of possibilities begin with a single adventure. Explora experiencias oficiales y los mejores operadores certificados de Colombia.
+              {t.explore.subtitle}
             </p>
           </div>
 
@@ -289,28 +311,147 @@ export default function ExploreMarketplaceWowPage() {
 
       {/* Grid del Catálogo Unificado */}
       <div className="mx-auto max-w-5xl px-6 py-8 space-y-12">
-        {/* Vertical Marketplace Selector Tabs */}
-        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-          {[
-            { id: "all", label: "Todo el Marketplace" },
-            { id: "ride", label: "RIDE · Cursos Moto" },
-            { id: "fly", label: "FLY · Vuelos Parapente" },
-            { id: "tours", label: `Tours Multi-Día (${liveTours.length})` },
-            { id: "shop", label: `Tienda & Marcas (${liveProducts.length})` },
-          ].map((t) => (
+        {/* Vertical Marketplace Selector Tabs + Advanced Filters & Map/List View */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              {[
+                { id: "all", label: t.explore.all },
+                { id: "ride", label: t.explore.rideOnly },
+                { id: "fly", label: t.explore.flyOnly },
+                { id: "tours", label: `${t.explore.toursOnly} (${liveTours.length})` },
+                { id: "shop", label: `${t.explore.shopOnly} (${liveProducts.length})` },
+              ].map((tabItem) => (
+                <button
+                  key={tabItem.id}
+                  type="button"
+                  onClick={() => setUniverse(tabItem.id as typeof universe)}
+                  className={`rounded-full px-4 py-2 transition ${
+                    universe === tabItem.id
+                      ? "bg-[#F2C894] text-[#0a1116] shadow"
+                      : "bg-[#0f1b22] text-gray-300 border border-white/10 hover:text-white"
+                  }`}
+                >
+                  {tabItem.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="inline-flex rounded-full border border-white/15 bg-[#0f1b22] p-0.5 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`rounded-full px-3.5 py-1.5 transition ${
+                  viewMode === "list" ? "bg-[#60BEDA] text-[#0a1116]" : "text-gray-300"
+                }`}
+              >
+                {t.explore.listView}
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("map")}
+                className={`rounded-full px-3.5 py-1.5 transition ${
+                  viewMode === "map" ? "bg-[#60BEDA] text-[#0a1116]" : "text-gray-300"
+                }`}
+              >
+                {t.explore.mapView}
+              </button>
+            </div>
+          </div>
+
+          {/* Extended Discovery Filters */}
+          <div className="flex flex-wrap items-center gap-2.5 text-[11px] rounded-2xl border border-white/10 bg-[#0f1b22]/80 p-3">
+            <span className="font-bold text-[#F2C894] uppercase font-mono">{t.explore.filtersTitle}:</span>
             <button
-              key={t.id}
               type="button"
-              onClick={() => setUniverse(t.id as typeof universe)}
-              className={`rounded-full px-4 py-2 transition ${
-                universe === t.id
-                  ? "bg-[#F2C894] text-[#0a1116] shadow"
-                  : "bg-[#0f1b22] text-gray-300 border border-white/10 hover:text-white"
+              onClick={() => setBeginnerOnly((v) => !v)}
+              className={`rounded-full px-3 py-1 font-bold border transition ${
+                beginnerOnly
+                  ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
+                  : "border-white/15 bg-black/30 text-gray-300"
               }`}
             >
-              {t.label}
+              {t.explore.beginnerFriendly}
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setEquipmentOnly((v) => !v)}
+              className={`rounded-full px-3 py-1 font-bold border transition ${
+                equipmentOnly
+                  ? "border-[#60BEDA] bg-[#60BEDA]/20 text-[#60BEDA]"
+                  : "border-white/15 bg-black/30 text-gray-300"
+              }`}
+            >
+              {t.explore.equipmentIncluded}
+            </button>
+            <label className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3 py-1 text-gray-300">
+              <span>{t.explore.maxPrice}:</span>
+              <select
+                value={maxPriceCop}
+                onChange={(e) => setMaxPriceCop(Number(e.target.value))}
+                className="bg-transparent font-mono font-bold text-[#F2C894] focus:outline-none"
+              >
+                <option value={2000000} className="bg-[#0a1116]">All / Todos</option>
+                <option value={300000} className="bg-[#0a1116]">≤ $300.000 COP</option>
+                <option value={600000} className="bg-[#0a1116]">≤ $600.000 COP</option>
+                <option value={1200000} className="bg-[#0a1116]">≤ $1.200.000 COP</option>
+              </select>
+            </label>
+            {(beginnerOnly || equipmentOnly || selectedCity !== "all" || search || maxPriceCop < 2000000) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBeginnerOnly(false);
+                  setEquipmentOnly(false);
+                  setSelectedCity("all");
+                  setSearch("");
+                  setMaxPriceCop(2000000);
+                }}
+                className="ml-auto text-[#F2C894] font-bold hover:underline"
+              >
+                {t.explore.clearFilters}
+              </button>
+            )}
+          </div>
+
+          {viewMode === "map" && (
+            <div className="rounded-3xl border border-[#60BEDA]/35 bg-[#0f1b22] p-5 space-y-4 text-xs">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-base font-serif text-white flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-[#60BEDA]" />
+                  {locale === "es"
+                    ? "Mapa Interactivo de Destinos & Voladeros"
+                    : "Interactive Destinations & Launch Sites Map"}
+                </h3>
+                <span className="text-[11px] font-mono text-gray-400">
+                  {filtered.length} {locale === "es" ? "experiencias activas" : "active experiences"}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {["Medellín", "San Félix", "Jericó", "La Calera"].map((hubCity) => {
+                  const count = EXPERIENCES_CATALOG.filter((e) =>
+                    e.city.toLowerCase().includes(hubCity.toLowerCase())
+                  ).length;
+                  return (
+                    <button
+                      key={hubCity}
+                      type="button"
+                      onClick={() => setSelectedCity(selectedCity === hubCity ? "all" : hubCity)}
+                      className={`rounded-2xl border p-4 text-left transition ${
+                        selectedCity === hubCity
+                          ? "border-[#F2C894] bg-[#F2C894]/15"
+                          : "border-white/10 bg-black/40 hover:border-white/25"
+                      }`}
+                    >
+                      <span className="text-[10px] font-mono text-[#60BEDA] font-bold uppercase">COLOMBIA HUB</span>
+                      <p className="font-bold text-sm text-white mt-0.5">{hubCity}</p>
+                      <p className="text-[11px] text-gray-400 mt-1">{count} {locale === "es" ? "experiencias" : "experiences"}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Floating Pill para Adventure Compare */}
