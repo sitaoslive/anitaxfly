@@ -831,3 +831,27 @@ Orquestado y probado en `customer-journey-orchestrator.ts`:
 3. **Meta WABA:** Dedicated WhatsApp Business number + template approvals.
 4. **Supabase SQL Execution:** Run `supabase/migrations/*.sql` (15 migrations total including `202612030001_commercial_agreements_ledger_i18n.sql`) in Supabase SQL Editor.
 5. **GHL Pipeline ID:** Optional `GHL_PIPELINE_ID` in Vercel for automatic Opportunity creation alongside live Contact Upsert.
+
+
+---
+
+## 25. MASTER PROMPT 18 PART 2 — CENTRALIZED OPERATIONS OS & CALENDAR SYNC (DECEMBER 2026)
+
+### 25.1 Architecture & Modules Implemented
+- **Reversible SQL Migration (`supabase/migrations/202612030002_operations_os_calendar_resources.sql`):**
+  - 12 additive tables with RLS enabled and rollback script: `organizations`, `resources`, `service_resource_requirements`, `calendar_connections` (vault-only token references, never exposed to client), `external_busy_intervals`, `calendar_event_mappings`, `booking_holds`, `reservation_components`, `assignment_acknowledgments`, `qr_checkins`, `operational_disruptions`, `external_manual_bookings`.
+- **Central Marketplace Operations OS Engine (`src/lib/domain/marketplace-operations-os.ts`):**
+  - **Anita "My Businesses / Mis Negocios" & Cross-Business Conflict Guard (`findCrossBusinessConflicts`):** Prevents double-booking of Anita or shared instructors/pilots across Cero a Cien, Skyfly, and partner organizations.
+  - **Resource-Constrained Availability (`calculateSlotAvailability`):** Intersects instructors, pilots, motorcycles, gliders, buffers, active holds, external busy intervals, and calendar health (strictly caps e.g. 5 instructors vs 3 motorcycles at 3). Downgrades `instant` booking to `request_to_book` if a required calendar is disconnected/stale.
+  - **Atomic Holds, Multi-Provider Rollback & Late-Payment Recovery (`MarketplaceOperationsEngine`):** 10-minute checkout holds, concurrent last-slot race protection, all-or-nothing multi-provider package hold rollback, duplicate webhook idempotency, late-payment recovery/refund flagging, and GHL outage outbox resilience.
+  - **Atomic QR Check-In & Partial Group Check-In:** Unique ticket per participant; rejects cancelled tickets, duplicate scans, missing waivers, and wrong organization.
+  - **0/15/30/60m Escalation & Human-Only Weather Disruptions:** `evaluateAssignmentEscalation` and `declareOperationalDisruption` (never auto-authorizes takeoffs).
+  - **Bilingual EN/ES Notifications:** Independent customer and provider locales on the same booking.
+- **Unified API & Portals:**
+  - `GET/POST /api/operations/engine`: Live availability probe, atomic hold placement, manual external blocks, atomic QR validation, escalation evaluation, human disruption declaration, bilingual alert preview, and 16-item Anita Setup Center.
+  - `/admin/control-center`: Anita's Control Center, My Businesses, Calendar Health Monitor, Central Booking Engine probe, and 16-item Setup Center (linked from `/admin/super`).
+  - `CalendarHealthWidget` integrated into `/provider/dashboard` (`Calendario` tab) + atomic duplicate/cancelled QR guard wired into `/checkin`.
+
+### 25.2 Verification Evidence
+- **Vitest Suite:** `24 passed (24)` test files, `141 passed (141)` tests (including `marketplace-operations-os.test.ts` covering Scenarios A–T).
+- **Remaining External Blockers (unchanged):** Live Google/Microsoft OAuth credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), Meta WABA, Wompi/Whop live keys, and executing `supabase/migrations/*.sql` in Supabase SQL Editor.

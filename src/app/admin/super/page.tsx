@@ -469,6 +469,12 @@ export default function SuperAdminCommandCenter3Page() {
           {/* Quick Actions */}
           <div className="flex flex-wrap items-center gap-2">
             <LanguageSwitcher compact />
+            <Link
+              href="/admin/control-center"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#60BEDA]/40 bg-[#60BEDA]/15 px-3.5 py-2 text-xs font-bold text-[#60BEDA] hover:bg-[#60BEDA]/25 transition"
+            >
+              <span>Control Center (16)</span>
+            </Link>
             <button
               type="button"
               onClick={() => setAddPartnerWizardOpen(true)}

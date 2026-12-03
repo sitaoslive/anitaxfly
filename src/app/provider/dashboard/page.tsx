@@ -37,6 +37,7 @@ import {
 } from "@/lib/domain/revenue-os";
 import { OperatorListingManager } from "@/components/ops/OperatorListingManager";
 import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
+import { CalendarHealthWidget } from "@/components/operations/CalendarHealthWidget";
 
 type ProviderSubTab = "inicio" | "reservas" | "calendario" | "experiencias" | "finanzas" | "membresia" | "equipo";
 
@@ -771,7 +772,13 @@ export default function ProviderDashboardWowPage() {
 
         {/* 4. CALENDARIO: DISPONIBILIDAD, CUPOS & VEHÍCULO ESCOBA */}
         {tab === "calendario" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs animate-fadeIn">
+          <div className="space-y-6 animate-fadeIn">
+            <CalendarHealthWidget
+              organizationId={activeOrgId}
+              defaultResourceId="res-inst-1"
+              providerLabel={activeOrgId}
+            />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
             <form
               onSubmit={handleAddDeparture}
               className="lg:col-span-5 rounded-3xl border border-[#F2C894]/30 bg-[#0f1b22] p-6 space-y-4 shadow-xl"
@@ -903,6 +910,7 @@ export default function ProviderDashboardWowPage() {
                 );
               })}
             </div>
+          </div>
           </div>
         )}
 

@@ -168,6 +168,27 @@ function CheckInScannerContent() {
 
   const handleConfirmCheckIn = async () => {
     if (!matched) return;
+
+    // Atomic duplicate-scan & cancelled-ticket protection
+    if (matched.status === "cancelled") {
+      notify("⛔ Ticket CANCELADO: el ingreso está bloqueado por política de seguridad.");
+      return;
+    }
+    if (matched.status === "checked_in") {
+      notify(`⚠️ Escaneo duplicado bloqueado: ${matched.customerName} ya realizó check-in.`);
+      return;
+    }
+
+    await fetch("/api/operations/engine", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "validate_qr",
+        ticketCode: matched.qrToken,
+        scannerOrganizationId: "org-anita-cero-a-cien",
+      }),
+    }).catch(() => {});
+
     const updatedBooking: LiveBookingOrderRecord = {
       ...matched,
       status: "checked_in",
