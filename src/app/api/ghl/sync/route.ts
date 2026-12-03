@@ -33,13 +33,38 @@ function sanitizeCommercialPayload(raw: Record<string, any>) {
   return clean;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const envStatus = {
     GHL_API_KEY: Boolean(process.env.GHL_API_KEY),
     GHL_LOCATION_ID: Boolean(process.env.GHL_LOCATION_ID),
     GHL_INBOUND_WEBHOOK_URL: Boolean(process.env.GHL_INBOUND_WEBHOOK_URL),
     GHL_PIPELINE_ID: Boolean(process.env.GHL_PIPELINE_ID),
+    GHL_RIDE_PIPELINE_ID: Boolean(process.env.GHL_RIDE_PIPELINE_ID),
+    GHL_FLY_PIPELINE_ID: Boolean(process.env.GHL_FLY_PIPELINE_ID),
   };
+
+  let pipelines: Array<{ id: string; name: string }> = [];
+  if (
+    req.nextUrl.searchParams.get("listPipelines") === "1" &&
+    process.env.GHL_API_KEY &&
+    process.env.GHL_LOCATION_ID
+  ) {
+    const pRes = await fetch(
+      `https://services.leadconnectorhq.com/opportunities/pipelines?locationId=${process.env.GHL_LOCATION_ID}`,
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.GHL_API_KEY}`,
+          Version: "2021-07-28",
+        },
+      }
+    ).catch(() => null);
+    if (pRes?.ok) {
+      const pJson = await pRes.json().catch(() => ({}));
+      pipelines = Array.isArray(pJson?.pipelines)
+        ? pJson.pipelines.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name }))
+        : [];
+    }
+  }
 
   const mode =
     envStatus.GHL_API_KEY && envStatus.GHL_LOCATION_ID
@@ -51,6 +76,7 @@ export async function GET() {
   return NextResponse.json({
     mode,
     envStatus,
+    pipelines,
     privacyPolicy: "Ley 1581 Enforced: Health/medical/weight fields are stripped before any GHL transmission.",
     eventsSynced: [
       "booking.confirmed (Cliente + Valor + Tag de Experiencia)",
@@ -137,7 +163,36 @@ export async function POST(req: NextRequest) {
         detail: contactId || undefined,
       });
 
-      if (contactId && process.env.GHL_PIPELINE_ID && monetaryValueCop > 0) {
+      // Route to RIDE vs FLY pipeline dynamically (or fallback to GHL_PIPELINE_ID)
+      let targetPipelineId = process.env.GHL_PIPELINE_ID || "";
+      const lowerTags = tags.join(" ").toLowerCase() + " " + title.toLowerCase();
+      const isFly = lowerTags.includes("skyfly") || lowerTags.includes("fly") || lowerTags.includes("parapente") || lowerTags.includes("vuelo");
+
+      if (isFly && process.env.GHL_FLY_PIPELINE_ID) {
+        targetPipelineId = process.env.GHL_FLY_PIPELINE_ID;
+      } else if (!isFly && process.env.GHL_RIDE_PIPELINE_ID) {
+        targetPipelineId = process.env.GHL_RIDE_PIPELINE_ID;
+      } else if (!targetPipelineId) {
+        const pRes = await fetch(
+          `https://services.leadconnectorhq.com/opportunities/pipelines?locationId=${process.env.GHL_LOCATION_ID}`,
+          {
+            headers: {
+              Authorization: `Bearer ${process.env.GHL_API_KEY}`,
+              Version: "2021-07-28",
+            },
+          }
+        ).catch(() => null);
+        if (pRes?.ok) {
+          const pJson = await pRes.json().catch(() => ({}));
+          const list: Array<{ id: string; name: string }> = Array.isArray(pJson?.pipelines) ? pJson.pipelines : [];
+          const matched = list.find((p) =>
+            isFly ? p.name.toLowerCase().includes("fly") : p.name.toLowerCase().includes("ride")
+          ) ?? list[0];
+          if (matched?.id) targetPipelineId = matched.id;
+        }
+      }
+
+      if (contactId && targetPipelineId && monetaryValueCop > 0) {
         const oppRes = await fetch("https://services.leadconnectorhq.com/opportunities/", {
           method: "POST",
           headers: {
@@ -147,16 +202,18 @@ export async function POST(req: NextRequest) {
           },
           body: JSON.stringify({
             locationId: process.env.GHL_LOCATION_ID,
-            pipelineId: process.env.GHL_PIPELINE_ID,
+            pipelineId: targetPipelineId,
             name: `${title} — ${fullName}`,
             status: "won",
             contactId,
             monetaryValue: monetaryValueCop,
           }),
         });
+        const oppJson = await oppRes.json().catch(() => ({}));
         results.push({
           channel: "ghl_api_v2_opportunity",
           status: oppRes.ok ? "created" : `http_${oppRes.status}`,
+          detail: oppJson?.opportunity?.id || targetPipelineId,
         });
       }
     }
