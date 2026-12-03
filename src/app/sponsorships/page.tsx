@@ -195,7 +195,13 @@ export default function SponsorshipMarketplacePage() {
             Elige exactamente qué <strong>Tour en Moto</strong>, <strong>Clase de Cero a Cien</strong> o <strong>Vuelo de Skyfly</strong> quieres patrocinar. Una vez aprobado, tu marca aparece en vivo con beneficios exclusivos para cada participante.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <Link href="/brand/dashboard" className="rounded-full bg-[#F2C894] px-5 py-2.5 text-xs font-extrabold text-[#0a1116] hover:bg-white">
+            <Link href="/sponsor/dashboard" className="rounded-full bg-[#F2C894] px-5 py-2.5 text-xs font-extrabold text-[#0a1116] hover:bg-white">
+              Abrir Sponsor OS (/sponsor/dashboard) →
+            </Link>
+            <Link href="/advertise" className="rounded-full border border-[#60BEDA]/40 bg-[#60BEDA]/10 px-5 py-2.5 text-xs font-bold text-[#60BEDA] hover:bg-[#60BEDA] hover:text-[#0a1116]">
+              Media Kit &amp; Banners (/advertise)
+            </Link>
+            <Link href="/brand/dashboard" className="rounded-full border border-white/20 px-5 py-2.5 text-xs font-bold text-white hover:bg-white/10">
               Ir a Brand OS →
             </Link>
             <Link href="/tours" className="rounded-full border border-white/20 px-5 py-2.5 text-xs font-bold text-white hover:bg-white/10">

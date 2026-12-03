@@ -48,6 +48,14 @@ export default function PilotOSCockpitPage() {
   const [flightStatus, setFlightStatus] = useState<"assigned" | "accepted" | "in_flight" | "landed" | "completed">("assigned");
   const [qrScanned, setQrScanned] = useState(false);
   const [flightSeconds, setFlightSeconds] = useState(0);
+  const [flightsCompletedToday, setFlightsCompletedToday] = useState(3);
+  const [todayEarningsCop, setTodayEarningsCop] = useState(510000);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4500);
+  };
 
   // Pre-flight Checklist
   const [checklist, setChecklist] = useState({
@@ -88,19 +96,21 @@ export default function PilotOSCockpitPage() {
 
   const handleStartFlight = () => {
     if (!humanFlightAuthorized) {
-      alert("Operación en tierra: Las condiciones meteorológicas no cuentan con autorización humana del piloto al mando.");
+      notify("Operación en tierra: Las condiciones meteorológicas no cuentan con autorización humana del piloto al mando.");
       return;
     }
     if (!allChecklistDone) {
-      alert("Completa el checklist previo al despegue antes de iniciar el vuelo.");
+      notify("Completa los 4 puntos del checklist pre-vuelo antes de iniciar el despegue.");
       return;
     }
     setFlightStatus("in_flight");
     setFlightSeconds(0);
+    notify("Despegue registrado. Cronómetro de vuelo activo.");
   };
 
   const handleLandFlight = () => {
     setFlightStatus("landed");
+    notify("Aterrizaje seguro confirmado. Ahora puedes subir el pack GoPro 4K.");
   };
 
   const handleUploadMedia = () => {
@@ -109,17 +119,52 @@ export default function PilotOSCockpitPage() {
       setMediaUploading(false);
       setMediaUploaded(true);
       setSignedUrlGenerated(true);
-    }, 1500);
+      notify("18 archivos 4K subidos a vault privado y URL firmada generada.");
+    }, 1000);
   };
 
   const handleCompleteMission = () => {
     setFlightStatus("completed");
-    alert("¡Vuelo finalizado con éxito! El pasajero ha recibido sus memorias y se registró el sello en su Adventure Passport.");
+    setFlightsCompletedToday((n) => n + 1);
+    setTodayEarningsCop((e) => e + 215000);
+    notify("¡Vuelo finalizado con éxito! Memorias 4K enviadas al Adventure Passport y liquidación acreditada.");
+  };
+
+  const handleNextPassenger = () => {
+    setFlightStatus("assigned");
+    setQrScanned(false);
+    setFlightSeconds(0);
+    setMediaUploaded(false);
+    setSignedUrlGenerated(false);
+    setChecklist({ harness: true, reservePin: true, radioFreq: true, passengerBriefing: false });
+    setTurnPosition((p) => (p >= 3 ? 1 : p + 1));
+    notify("Siguiente pasajero en turno cargado en el Cockpit.");
+  };
+
+  const handleToggleWindSimulation = () => {
+    if (windSpeedKt < 25) {
+      setWindSpeedKt(28);
+      setGustsKt(34);
+      setThermalLift("+4.8 m/s");
+      notify("Alerta de ráfaga fuerte (34 km/h): evalúa manualmente si debes suspender el despegue.");
+    } else {
+      setWindSpeedKt(12);
+      setGustsKt(16);
+      setThermalLift("+2.6 m/s");
+      notify("Condiciones de viento estabilizadas en 12 km/h NE.");
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#0a1116] text-[#F7F9FA] pb-24 font-sans">
       <DemoDisclaimerStrip context="Skyfly Pilot OS Cockpit 4.0 · Operaciones de Vuelo Tándem, Turnos, Seguridad Aérea y Liquidación en Tiempo Real." />
+
+      {toast && (
+        <div className="fixed top-4 right-4 z-50 rounded-2xl border border-emerald-500/40 bg-[#172B21] px-5 py-3 text-xs font-bold text-emerald-300 shadow-2xl flex items-center gap-2 max-w-md">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
 
       {/* TOP HEADER */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0f1b22]/95 backdrop-blur-xl px-6 py-4 shadow-xl">
@@ -182,20 +227,26 @@ export default function PilotOSCockpitPage() {
             </div>
 
             <div className="flex items-center justify-between text-xs text-gray-400 pt-2 border-t border-white/5 font-mono">
-              <span>Vuelos Realizados Hoy: <strong className="text-white">3</strong></span>
-              <span>Acumulado Hoy: <strong className="text-emerald-400">{formatCop(510000)}</strong></span>
+              <span>Vuelos Realizados Hoy: <strong className="text-white">{flightsCompletedToday}</strong></span>
+              <span>Acumulado Hoy: <strong className="text-emerald-400">{formatCop(todayEarningsCop)}</strong></span>
             </div>
           </div>
 
           {/* REAL-TIME WEATHER TELEMETRY CARD (COL 6-12) */}
           <div className="lg:col-span-7 p-5 rounded-3xl border border-[#60BEDA]/30 bg-[#0f1b22] flex flex-col justify-between space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CloudSun className="h-4 w-4 text-[#60BEDA]" />
                 <span className="text-xs font-bold text-white">Telemetría de Viento & Atmósfera en Vivo</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-gray-400 font-mono">Actualizado hace 2 min</span>
+                <button
+                  type="button"
+                  onClick={handleToggleWindSimulation}
+                  className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-bold text-[#60BEDA] hover:bg-white/15 transition"
+                >
+                  {windSpeedKt < 25 ? "Simular Ráfaga 34 km/h" : "Restaurar Clima Óptimo"}
+                </button>
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               </div>
             </div>
@@ -430,6 +481,22 @@ export default function PilotOSCockpitPage() {
                     <span className="text-xs text-gray-400">Pasa al módulo de fotos y liquidación</span>
                   </div>
                 )}
+
+                {flightStatus === "completed" && (
+                  <div className="p-4 rounded-2xl bg-emerald-950/50 border border-emerald-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <span className="text-emerald-300 font-bold text-xs">✓ Misión Completada y Liquidada</span>
+                      <p className="text-gray-300 text-[11px] mt-0.5">Memorias 4K entregadas y sello registrado en Adventure Passport.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleNextPassenger}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F2C894] px-4 py-2 text-xs font-extrabold text-[#0a1116] hover:bg-white transition shrink-0"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Cargar Siguiente Pasajero
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -533,7 +600,7 @@ export default function PilotOSCockpitPage() {
         {/* ROSTER DE VUELOS EN VIVO DESDE /CHECKOUT + GESTIÓN DE PAQUETES */}
         <div className="mt-8 space-y-8">
           <LiveBookingsDispatchPanel role="pilot" />
-          <OperatorListingManager mode="pilot" ownerName="Capitán Julián Osorio" />
+          <OperatorListingManager mode="pilot" ownerName="Capitán Alejandro Vélez" />
         </div>
       </main>
     </div>

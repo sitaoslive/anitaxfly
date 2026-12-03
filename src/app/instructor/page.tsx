@@ -49,24 +49,53 @@ export default function InstructorOSPage() {
   // Motorcycle Fleet Health
   const [maintenanceReported, setMaintenanceReported] = useState(false);
   const [maintenanceNotes, setMaintenanceNotes] = useState("");
+  const [rubricPublished, setRubricPublished] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4500);
+  };
+
+  const allGearVerified = Object.values(gearChecklist).every(Boolean);
 
   const handleRegisterAttendance = (status: "present" | "absent") => {
+    if (status === "present" && !allGearVerified) {
+      notify("Seguridad en pista: verifica los 4 elementos de protección y EPS antes de iniciar la clase.");
+      return;
+    }
     setAttendance(status);
     if (status === "present") {
       setSessionConsumed(true);
-      alert("Asistencia confirmada. Se consumió 1 sesión del bono del alumno y se acreditó en su Adventure Passport.");
+      notify("Asistencia confirmada. Se consumió 1 sesión del bono y se registró en el Adventure Passport.");
+    } else {
+      notify("Falta registrada en la bitácora del alumno.");
     }
+  };
+
+  const handlePublishEvaluation = () => {
+    setRubricPublished(true);
+    notify(
+      `Evaluación publicada en Adventure Passport (Embrague ${clutchControlRating}/5 · Curva ${corneringVisionRating}/5 · Frenado ${brakingRating}/5).`
+    );
   };
 
   const handleReportMaintenance = (e: React.FormEvent) => {
     e.preventDefault();
     setMaintenanceReported(true);
-    alert("Novedad mecánica reportada. La Moto #03 queda bloqueada temporalmente en Super Admin de flota hasta revisión.");
+    notify("Novedad mecánica reportada. La Moto #03 queda bloqueada en Super Admin hasta revisión.");
   };
 
   return (
     <div className="min-h-screen bg-[#0a1116] text-[#F7F9FA] pb-24 font-sans">
       <DemoDisclaimerStrip context="Cero a Cien Instructor OS 4.0 · Gestión de Clases de Moto, Rúbrica de Habilidades, Flota y Seguridad en Pista." />
+
+      {toast && (
+        <div className="fixed top-4 right-4 z-50 rounded-2xl border border-emerald-500/40 bg-[#172B21] px-5 py-3 text-xs font-bold text-emerald-300 shadow-2xl flex items-center gap-2 max-w-md">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
 
       {/* TOP HEADER */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0f1b22]/95 backdrop-blur-xl px-6 py-4 shadow-xl">
@@ -126,30 +155,38 @@ export default function InstructorOSPage() {
                 </div>
               </div>
 
-              {/* SAFETY & GEAR CHECKLIST */}
+              {/* SAFETY & GEAR CHECKLIST (INTERACTIVE) */}
               <div className="space-y-3">
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center justify-between">
                   <span>Equipamiento de Protección & EPS del Alumno</span>
-                  <span className="text-emerald-400 font-mono text-[10px]">100% Conforme</span>
+                  <span className={`font-mono text-[10px] ${allGearVerified ? "text-emerald-400" : "text-amber-400"}`}>
+                    {Object.values(gearChecklist).filter(Boolean).length}/4 Verificados
+                  </span>
                 </h4>
 
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="p-2.5 rounded-xl bg-[#0a1116] border border-white/5 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span className="text-gray-300 text-[11px]">Casco Certificado ECE 22.06</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#0a1116] border border-white/5 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span className="text-gray-300 text-[11px]">Chaqueta con Protecciones CE</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#0a1116] border border-white/5 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span className="text-gray-300 text-[11px]">Guantes & Calzado Alto</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#0a1116] border border-white/5 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <span className="text-gray-300 text-[11px]">Póliza Médica EPS Activa</span>
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {[
+                    { key: "helmetCertified", label: "Casco Certificado ECE 22.06" },
+                    { key: "jacketProtections", label: "Chaqueta con Protecciones CE" },
+                    { key: "glovesAndBoots", label: "Guantes & Calzado Alto" },
+                    { key: "epsActive", label: "Póliza Médica EPS Activa" },
+                  ].map((item) => {
+                    const k = item.key as keyof typeof gearChecklist;
+                    return (
+                      <label
+                        key={item.key}
+                        className="p-2.5 rounded-xl bg-[#0a1116] border border-white/5 hover:border-white/20 flex items-center gap-2 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={gearChecklist[k]}
+                          onChange={(e) => setGearChecklist({ ...gearChecklist, [k]: e.target.checked })}
+                          className="accent-emerald-400 h-4 w-4 rounded"
+                        />
+                        <span className="text-gray-300 text-[11px]">{item.label}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -254,12 +291,28 @@ export default function InstructorOSPage() {
                   <textarea
                     rows={3}
                     value={skillNote}
-                    onChange={(e) => setSkillNote(e.target.value)}
+                    onChange={(e) => {
+                      setSkillNote(e.target.value);
+                      setRubricPublished(false);
+                    }}
                     className="w-full p-3 bg-[#0a1116] border border-white/15 rounded-2xl text-white text-xs focus:border-[#D1B77A] focus:outline-none"
                   />
-                  <p className="text-[10px] text-gray-500 mt-1">
-                    Esta observación se publicará directamente en el Adventure Passport del alumno al finalizar.
-                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[10px] text-gray-500">
+                      Esta evaluación se sincroniza con el Adventure Passport del alumno.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handlePublishEvaluation}
+                      className={`rounded-full px-5 py-2 text-xs font-extrabold transition ${
+                        rubricPublished
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                          : "bg-[#D1B77A] text-[#0a1116] hover:bg-white shadow-lg"
+                      }`}
+                    >
+                      {rubricPublished ? "✓ Evaluación Publicada en Passport" : "Guardar & Publicar Evaluación"}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -280,11 +333,24 @@ export default function InstructorOSPage() {
               </div>
 
               {maintenanceReported ? (
-                <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-xs text-amber-200 space-y-1">
+                <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-xs text-amber-200 space-y-2.5">
                   <span className="font-bold flex items-center gap-1.5">
                     <AlertTriangle className="h-4 w-4" /> Novedad Reportada al Taller
                   </span>
-                  <p className="text-[11px]">La moto ha sido puesta en revisión técnica. Super Admin fue alertado.</p>
+                  <p className="text-[11px]">
+                    {maintenanceNotes || "La moto ha sido puesta en revisión técnica. Super Admin fue alertado."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMaintenanceReported(false);
+                      setMaintenanceNotes("");
+                      notify("Moto #03 marcada como revisada y disponible para clases.");
+                    }}
+                    className="rounded-full bg-emerald-400 px-3.5 py-1.5 text-[11px] font-extrabold text-[#0a1116] hover:bg-white"
+                  >
+                    ✓ Marcar Moto Reparada y Activa
+                  </button>
                 </div>
               ) : (
                 <form onSubmit={handleReportMaintenance} className="space-y-3 text-xs">

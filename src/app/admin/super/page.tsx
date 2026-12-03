@@ -44,8 +44,10 @@ import { SuperAdminCatalogEditor } from "@/components/admin/SuperAdminCatalogEdi
 import { BusinessStudioOverview } from "@/components/admin/BusinessStudioOverview";
 import { LiveBookingsDispatchPanel } from "@/components/ops/LiveBookingsDispatchPanel";
 import {
+  INITIAL_LIVE_APPLICATIONS,
   INITIAL_LIVE_SPONSORSHIPS,
   LiveSponsorshipDeal,
+  PartnerApplicationRecord,
   PartnerInviteRecord,
   STORAGE_KEYS,
   mergeById,
@@ -73,8 +75,10 @@ const SUPER_ADMIN_COMMANDS: QuickCommandItem[] = [
   { id: "cmd-flags", label: "Configurar Feature Flags", category: "Super Admin", tab: "configuracion" },
   { id: "cmd-pilot", label: "Demo: Pilot Cockpit (Skyfly)", category: "Portales Demo", href: "/pilot" },
   { id: "cmd-instructor", label: "Demo: Instructor OS (Cero a Cien)", category: "Portales Demo", href: "/instructor" },
-  { id: "cmd-brand", label: "Demo: Brand OS (Marcas & Patrocinadores)", category: "Portales Demo", href: "/brand/dashboard" },
-  { id: "cmd-provider-os", label: "Demo: Provider OS (Aliado Independiente)", category: "Portales Demo", href: "/provider/dashboard" },
+  { id: "cmd-brand", label: "Demo: Brand OS (Marcas & Tiendas)", category: "Portales Demo", href: "/brand/dashboard" },
+  { id: "cmd-sponsor", label: "Demo: Sponsor OS (Patrocinadores & Campañas)", category: "Portales Demo", href: "/sponsor/dashboard" },
+  { id: "cmd-advertise", label: "Demo: Anunciar & Media Kit Global (/advertise)", category: "Portales Demo", href: "/advertise" },
+  { id: "cmd-provider-os", label: "Demo: Provider / Tour Guide OS", category: "Portales Demo", href: "/provider/dashboard" },
   { id: "cmd-partner-join", label: "Demo: Onboarding de Aliados (/partners/join)", category: "Portales Demo", href: "/partners/join" },
   { id: "cmd-passport", label: "Demo: Customer Adventure Passport", category: "Portales Demo", href: "/passport" },
   { id: "cmd-founder", label: "Founder Business Launch Studio (6 Pasos)", category: "Herramientas Admin", href: "/onboarding/founder" },
@@ -99,10 +103,26 @@ export default function SuperAdminCommandCenter3Page() {
   const [inviteSuccess, setInviteSuccess] = useState(false);
   const [generatedInviteUrl, setGeneratedInviteUrl] = useState<string>("");
   const [liveSponsorships, setLiveSponsorships] = useState<LiveSponsorshipDeal[]>(INITIAL_LIVE_SPONSORSHIPS);
+  const [livePartnerApps, setLivePartnerApps] = useState<PartnerApplicationRecord[]>(INITIAL_LIVE_APPLICATIONS);
+  const [addZoneOpen, setAddZoneOpen] = useState(false);
+  const [newZoneForm, setNewZoneForm] = useState({
+    name: "",
+    municipality: "",
+    altitude: "2,200 msnm",
+    windSpeed: "10 km/h NE",
+  });
+  const [waChats, setWaChats] = useState([
+    { id: "wa-1", phone: "+57 312 456 7890", name: "Alejandro V.", lastMsg: "Hola, quiero saber si hay cupos para volar este sábado en San Félix.", mode: "bot" as "bot" | "human", replies: [] as string[] },
+    { id: "wa-2", phone: "+57 300 987 6543", name: "Camila R.", lastMsg: "¿Tienen el curso de curvas de asfalto en el Autódromo?", mode: "human" as "bot" | "human", replies: [] as string[] },
+  ]);
+  const [waDrafts, setWaDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const localDeals = readClientMirror<LiveSponsorshipDeal[]>(STORAGE_KEYS.sponsorships, INITIAL_LIVE_SPONSORSHIPS);
+    const localApps = readClientMirror<PartnerApplicationRecord[]>(STORAGE_KEYS.applications, INITIAL_LIVE_APPLICATIONS);
     setLiveSponsorships(localDeals);
+    setLivePartnerApps(localApps);
+
     fetch("/api/sponsorships")
       .then((r) => r.json())
       .then((d) => {
@@ -113,7 +133,53 @@ export default function SuperAdminCommandCenter3Page() {
         }
       })
       .catch(() => {});
+
+    fetch("/api/providers/onboard")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.applications)) {
+          const merged = mergeById(d.applications, localApps);
+          setLivePartnerApps(merged);
+          writeClientMirror(STORAGE_KEYS.applications, merged);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleApproveLiveApplication = async (id: string) => {
+    const updated = livePartnerApps.map((a) =>
+      a.id === id ? { ...a, status: "approved_active" as const, updatedAt: new Date().toISOString() } : a
+    );
+    setLivePartnerApps(updated);
+    writeClientMirror(STORAGE_KEYS.applications, updated);
+    await fetch("/api/providers/onboard", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: "approved_active" }),
+    }).catch(() => {});
+    showToast("¡Aliado aprobado y activado en el Marketplace y en /admin/partners!");
+  };
+
+  const handleCreateFlightZone = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newZoneForm.name.trim()) return;
+    setFlightZones((prev) => [
+      {
+        id: `zone-${Date.now()}`,
+        name: newZoneForm.name.trim(),
+        municipality: newZoneForm.municipality.trim() || "Colombia",
+        altitude: newZoneForm.altitude.trim() || "2,000 msnm",
+        windSpeed: newZoneForm.windSpeed.trim() || "12 km/h",
+        windStatus: "ideal",
+        humanAuthorized: false,
+        dailyFlights: 0,
+      },
+      ...prev,
+    ]);
+    setNewZoneForm({ name: "", municipality: "", altitude: "2,200 msnm", windSpeed: "10 km/h NE" });
+    setAddZoneOpen(false);
+    showToast("Nuevo voladero / pista registrado (pendiente autorización humana de despegue).");
+  };
 
   const handleToggleSponsorshipStatus = async (deal: LiveSponsorshipDeal, nextStatus: LiveSponsorshipDeal["status"]) => {
     const updated = liveSponsorships.map((d) => (d.id === deal.id ? { ...d, status: nextStatus } : d));
@@ -429,14 +495,14 @@ export default function SuperAdminCommandCenter3Page() {
           {[
             { label: "Pilot OS", href: "/pilot", icon: Wind },
             { label: "Instructor OS", href: "/instructor", icon: Bike },
+            { label: "Tour Guide OS", href: "/provider/dashboard", icon: Building2 },
             { label: "Brand OS", href: "/brand/dashboard", icon: Store },
-            { label: "Provider OS", href: "/provider/dashboard", icon: Building2 },
+            { label: "Sponsor OS", href: "/sponsor/dashboard", icon: Tag },
             { label: "Partner Join", href: "/partners/join", icon: UserCheck },
             { label: "Founder Studio", href: "/onboarding/founder", icon: Rocket },
             { label: "Legal Center", href: "/admin/legal", icon: ShieldCheck },
             { label: "Form Builder", href: "/admin/forms", icon: FileCheck },
-            { label: "Readiness", href: "/admin/readiness", icon: Activity },
-            { label: "Customer Passport", href: "/passport", icon: Compass },
+            { label: "Desktop Web App", href: "/app", icon: Compass },
           ].map((portal) => {
             const Icon = portal.icon;
             return (
@@ -700,10 +766,17 @@ export default function SuperAdminCommandCenter3Page() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => alert(`Escalando tarea ${task.id} a responsable operativo.`)}
+                      onClick={() => {
+                        setInboxTasks((prev) =>
+                          prev.map((t) =>
+                            t.id === task.id ? { ...t, priority: "critical", status: "escalated" } : t
+                          )
+                        );
+                        showToast(`Tarea "${task.title}" escalada al responsable operativo con prioridad crítica.`);
+                      }}
                       className="px-4 py-2 rounded-full bg-white/10 text-gray-300 font-bold hover:bg-white/20 transition"
                     >
-                      Escalar
+                      {task.status === "escalated" ? "Escalada ✓" : "Escalar"}
                     </button>
                   </div>
                 </div>
@@ -722,12 +795,57 @@ export default function SuperAdminCommandCenter3Page() {
               </div>
               <button
                 type="button"
-                onClick={() => alert("Asistente para agregar nuevo voladero o pista iniciado.")}
-                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold self-start sm:self-auto"
+                onClick={() => setAddZoneOpen((v) => !v)}
+                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold self-start sm:self-auto hover:bg-white transition"
               >
-                + Registrar Voladero / Pista
+                {addZoneOpen ? "Cerrar Formulario" : "+ Registrar Voladero / Pista"}
               </button>
             </div>
+
+            {addZoneOpen && (
+              <form
+                onSubmit={handleCreateFlightZone}
+                className="rounded-3xl border border-[#F2C894]/35 bg-[#0f1b22] p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+              >
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Nombre Voladero / Pista *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newZoneForm.name}
+                    onChange={(e) => setNewZoneForm({ ...newZoneForm, name: e.target.value })}
+                    placeholder="Ej: Voladero Roldanillo"
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Ciudad / Región *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newZoneForm.municipality}
+                    onChange={(e) => setNewZoneForm({ ...newZoneForm, municipality: e.target.value })}
+                    placeholder="Ej: Valle del Cauca"
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Altitud / Viento Base</label>
+                  <input
+                    type="text"
+                    value={newZoneForm.altitude}
+                    onChange={(e) => setNewZoneForm({ ...newZoneForm, altitude: e.target.value })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-full bg-emerald-500 py-2.5 px-4 font-extrabold text-[#0a1116] hover:bg-emerald-400"
+                >
+                  Guardar Zona
+                </button>
+              </form>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {flightZones.map((zone) => (
@@ -793,15 +911,80 @@ export default function SuperAdminCommandCenter3Page() {
                 <h2 className="text-xl font-bold font-serif">Red de Proveedores & Prestadores Certificados</h2>
                 <p className="text-gray-400">Verificación de credenciales, SOAT, pólizas y comisiones.</p>
               </div>
-              <Link
-                href="/become-a-provider"
-                className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold self-start sm:self-auto"
-              >
-                + Nuevo Onboarding
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/admin/partners"
+                  className="px-4 py-2 rounded-full border border-white/20 bg-white/5 text-white font-bold hover:bg-white/10"
+                >
+                  Partner Activation Center
+                </Link>
+                <Link
+                  href="/partners/join"
+                  className="px-4 py-2 rounded-full bg-[#F2C894] text-[#0a1116] font-bold"
+                >
+                  + Nuevo Onboarding
+                </Link>
+              </div>
             </div>
 
+            {/* Solicitudes Reales de Aliados (Sincronizado con /partners/join y /admin/partners) */}
             <div className="space-y-3">
+              <h3 className="text-sm font-bold text-[#F2C894] uppercase font-mono">
+                Solicitudes en Vivo desde /partners/join ({livePartnerApps.length})
+              </h3>
+              {livePartnerApps.map((app) => (
+                <div
+                  key={app.id}
+                  className="rounded-3xl border border-[#F2C894]/25 bg-[#0f1b22] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-[#60BEDA]/20 px-2 py-0.5 text-[10px] font-bold uppercase text-[#60BEDA]">
+                        {app.role}
+                      </span>
+                      <h4 className="font-bold text-sm text-white">{app.businessName || app.fullName}</h4>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          app.status === "approved_active"
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-amber-500/20 text-amber-300"
+                        }`}
+                      >
+                        {app.status === "approved_active" ? "APROBADO ACTIVO" : "POR APROBAR"}
+                      </span>
+                    </div>
+                    <p className="text-gray-300 text-[11px]">
+                      Contacto: <strong>{app.fullName}</strong> · {app.city} · {app.primaryOfferTitle} ({formatCop(app.primaryOfferPriceCop)})
+                    </p>
+                    <p className="text-gray-400 font-mono text-[10px]">
+                      Plan: {app.selectedPlan.toUpperCase()} · Banco: {app.bankName} · Docs: {app.documentsSubmitted.length} adjuntos
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    {app.status !== "approved_active" && (
+                      <button
+                        type="button"
+                        onClick={() => handleApproveLiveApplication(app.id)}
+                        className="px-4 py-2 rounded-full bg-emerald-500 text-[#0a1116] font-extrabold hover:bg-emerald-400 transition"
+                      >
+                        ✓ Aprobar y Activar
+                      </button>
+                    )}
+                    <Link
+                      href="/admin/partners"
+                      className="px-4 py-2 rounded-full bg-white/10 text-white font-bold hover:bg-white/20 transition"
+                    >
+                      Revisar Documentos
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-3 pt-2">
+              <h3 className="text-sm font-bold text-gray-400 uppercase font-mono">
+                Operadores Base de la Red ({providersList.length})
+              </h3>
               {providersList.map((prov) => (
                 <div
                   key={prov.id}
@@ -996,33 +1179,80 @@ export default function SuperAdminCommandCenter3Page() {
           </div>
         )}
 
-        {/* 10. WHATSAPP INBOX */}
+        {/* 10. WHATSAPP INBOX (INTERACTIVO) */}
         {activeArea === "whatsapp" && (
           <div className="space-y-6 text-xs">
             <div>
               <h2 className="text-xl font-bold font-serif">Bandeja Unificada de WhatsApp Business</h2>
-              <p className="text-gray-400">Conversaciones comerciales y operativas mediante Meta Cloud API.</p>
+              <p className="text-gray-400">Conversaciones comerciales y operativas mediante Meta Cloud API. Responde o alterna Bot / Asesor humano.</p>
             </div>
 
-            <div className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-3">
-              <div className="p-3.5 rounded-2xl bg-black/40 border border-white/5 flex justify-between items-center">
-                <div>
-                  <p className="font-bold text-white">+57 312 456 7890 (Alejandro V.)</p>
-                  <p className="text-gray-400 text-[11px]">&ldquo;Hola, quiero saber si hay cupos para volar este sábado en San Félix.&rdquo;</p>
+            <div className="space-y-4">
+              {waChats.map((chat) => (
+                <div key={chat.id} className="p-5 rounded-3xl border border-white/10 bg-[#0f1b22] space-y-3">
+                  <div className="flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                      <p className="font-bold text-white text-sm">{chat.phone} ({chat.name})</p>
+                      <p className="text-gray-300 text-xs mt-0.5">&ldquo;{chat.lastMsg}&rdquo;</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWaChats((prev) =>
+                          prev.map((c) =>
+                            c.id === chat.id ? { ...c, mode: c.mode === "bot" ? "human" : "bot" } : c
+                          )
+                        );
+                        showToast(`Conversación con ${chat.name} asignada a ${chat.mode === "bot" ? "Asesor Humano" : "Bot IA"}.`);
+                      }}
+                      className={`px-3 py-1 rounded-full font-bold text-[10px] ${
+                        chat.mode === "bot"
+                          ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                          : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                      }`}
+                    >
+                      {chat.mode === "bot" ? "Bot Respondiendo (Clic: Tomar Control)" : "Asesor Humano Activo"}
+                    </button>
+                  </div>
+
+                  {chat.replies.length > 0 && (
+                    <div className="space-y-1.5 pl-3 border-l-2 border-[#F2C894]/40">
+                      {chat.replies.map((r, i) => (
+                        <p key={i} className="text-[11px] text-emerald-300">
+                          <strong>Anita / Equipo:</strong> {r}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder={`Responder a ${chat.name} por WhatsApp...`}
+                      value={waDrafts[chat.id] || ""}
+                      onChange={(e) => setWaDrafts({ ...waDrafts, [chat.id]: e.target.value })}
+                      className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const text = (waDrafts[chat.id] || "").trim();
+                        if (!text) return;
+                        setWaChats((prev) =>
+                          prev.map((c) =>
+                            c.id === chat.id ? { ...c, mode: "human", replies: [...c.replies, text] } : c
+                          )
+                        );
+                        setWaDrafts({ ...waDrafts, [chat.id]: "" });
+                        showToast(`Respuesta enviada a ${chat.name} (${chat.phone}).`);
+                      }}
+                      className="rounded-xl bg-[#F2C894] px-4 py-2 font-extrabold text-[#0a1116] hover:bg-white"
+                    >
+                      Enviar
+                    </button>
+                  </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 font-bold text-[10px]">
-                  Bot Respondiendo
-                </span>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-black/40 border border-white/5 flex justify-between items-center">
-                <div>
-                  <p className="font-bold text-white">+57 300 987 6543 (Camila R.)</p>
-                  <p className="text-gray-400 text-[11px]">&ldquo;¿Tienen el curso de curvas de asfalto en el Autódromo?&rdquo;</p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
-                  Asesor Asignado
-                </span>
-              </div>
+              ))}
             </div>
           </div>
         )}
@@ -1101,6 +1331,7 @@ export default function SuperAdminCommandCenter3Page() {
                     <option value="instructor">Instructor de Moto (Cero a Cien)</option>
                     <option value="guide">Guía de Rutas y Tours</option>
                     <option value="brand">Representante de Marca / Tienda</option>
+                    <option value="sponsor">Patrocinador / Anunciante Oficial</option>
                   </select>
                 </div>
 

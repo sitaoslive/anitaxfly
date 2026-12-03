@@ -2,11 +2,33 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Compass, Shield } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { DemoDisclaimerStrip } from "@/components/design-system/PrototypeToolbar";
 import { BusinessStudioOverview } from "@/components/admin/BusinessStudioOverview";
 
 export default function BusinessStudioStandalonePage() {
+  const router = useRouter();
+
+  const handleSelectModule = (moduleId: string) => {
+    const routeMap: Record<string, string> = {
+      mi_empresa: "/onboarding/founder",
+      mis_marcas: "/admin/gateway",
+      ride_studio: "/admin/precios",
+      fly_studio: "/admin/voladeros",
+      mi_equipo: "/admin/pilotos",
+      legal_seguridad: "/admin/legal",
+      mis_recursos: "/admin/voladeros",
+      membresias: "/club",
+      alianzas: "/admin/partners",
+      formularios: "/admin/forms",
+      revenue_studio: "/admin/revenue",
+      website_studio: "/admin/gateway",
+      marketing_marcas: "/sponsor/dashboard",
+    };
+    router.push(routeMap[moduleId] || "/admin/super");
+  };
+
   return (
     <div className="min-h-screen bg-[#19201E] text-[#F7F5EE] py-8 px-4 sm:px-6 font-sans">
       <DemoDisclaimerStrip context="Ride or Fly Business Studio · Tu negocio. Tus reglas. Administración Universal sin código." />
@@ -24,7 +46,7 @@ export default function BusinessStudioStandalonePage() {
       </div>
 
       <main className="max-w-4xl mx-auto">
-        <BusinessStudioOverview />
+        <BusinessStudioOverview onSelectModule={handleSelectModule} />
       </main>
     </div>
   );

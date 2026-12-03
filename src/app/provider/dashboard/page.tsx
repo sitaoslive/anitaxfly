@@ -50,6 +50,82 @@ export default function ProviderDashboardWowPage() {
   const [calcOwnChannelsPct, setCalcOwnChannelsPct] = useState<number>(50);
   const [currentPlan, setCurrentPlan] = useState<"partner" | "pro" | "business">("partner");
   const [upgradeNotification, setUpgradeNotification] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [aiCampaignDraft, setAiCampaignDraft] = useState<string | null>(null);
+
+  // Interactive Departure Calendar & Capacity (Calendario Tab)
+  const [departures, setDepartures] = useState([
+    { id: "dep-1", date: "Sáb 12 Dic · 07:00 AM", route: "Travesía Antioquia & Vuelo Tándem", leadGuide: "Esteban Morales", sweepVehicle: "Toyota Hilux 4x4 #02", maxSeats: 12, bookedSeats: 8, open: true },
+    { id: "dep-2", date: "Vie 18 Dic · 08:00 AM", route: "Ruta Panorámica Páramo & Café", leadGuide: "Camila Restrepo", sweepVehicle: "Pick-Up Escoba #01", maxSeats: 10, bookedSeats: 4, open: true },
+    { id: "dep-3", date: "Dom 20 Dic · 06:30 AM", route: "Big Trail: Paso de Montaña & Ripio", leadGuide: "Esteban Morales", sweepVehicle: "Toyota Hilux 4x4 #02", maxSeats: 8, bookedSeats: 8, open: false },
+  ]);
+  const [newDepForm, setNewDepForm] = useState({
+    date: "Sáb 26 Dic · 07:00 AM",
+    route: "Expedición Cordillera & Café (2 Días)",
+    leadGuide: "Esteban Morales",
+    sweepVehicle: "Pick-Up Escoba #01",
+    maxSeats: 10,
+  });
+
+  // Interactive Team & Crew Roster (Equipo Tab)
+  const [crewMembers, setCrewMembers] = useState([
+    { id: "crew-1", name: "Esteban Morales", role: "Guía Líder Certificado", cert: "RNT #84920 · Primeros Auxilios", active: true, tripsCompleted: 64 },
+    { id: "crew-2", name: "Camila Restrepo", role: "Guía de Ruta & Bilingüe EN/ES", cert: "Licencia A2 · Guía Nacional", active: true, tripsCompleted: 41 },
+    { id: "crew-3", name: "Diego Herrera", role: "Conductor Vehículo Escoba & Mecánico", cert: "SOAT & Póliza Grupal Vigente", active: true, tripsCompleted: 53 },
+    { id: "crew-4", name: "Laura Gómez", role: "Productora Drone & Video 4K", cert: "Operador UAS Certificado", active: true, tripsCompleted: 29 },
+  ]);
+  const [newCrewName, setNewCrewName] = useState("");
+  const [newCrewRole, setNewCrewRole] = useState("Guía Líder Certificado");
+  const [newCrewCert, setNewCrewCert] = useState("Licencia A2 · Primeros Auxilios");
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const handleDownloadAccountingCsv = () => {
+    const csv = [
+      "Concepto,Valor_COP",
+      `Organizacion,${org.commercialName}`,
+      `Ventas_Brutas_GMV,${salesSummary.grossCop}`,
+      `Comision_Plataforma,${salesSummary.commissionCop}`,
+      `Costo_Pasarela,${salesSummary.gatewayCop}`,
+      `Ingreso_Neto_Disponible,${salesSummary.netEarningsCop}`,
+      `Proxima_Liquidacion,${salesSummary.pendingPayoutCop}`,
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `liquidacion-${org.slug}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    notify("Reporte contable CSV descargado correctamente.");
+  };
+
+  const handleAddDeparture = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDepForm.date.trim() || !newDepForm.route.trim()) return;
+    setDepartures((prev) => [
+      { id: `dep-${Date.now()}`, ...newDepForm, bookedSeats: 0, open: true },
+      ...prev,
+    ]);
+    notify(`Nueva salida "${newDepForm.route}" publicada en calendario.`);
+  };
+
+  const handleAddCrewMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCrewName.trim()) return;
+    setCrewMembers((prev) => [
+      { id: `crew-${Date.now()}`, name: newCrewName.trim(), role: newCrewRole, cert: newCrewCert, active: true, tripsCompleted: 0 },
+      ...prev,
+    ]);
+    setNewCrewName("");
+    notify(`Integrante "${newCrewName.trim()}" agregado al equipo operativo.`);
+  };
 
   const org = DEMO_ORGANIZATIONS.find((o) => o.id === activeOrgId) || DEMO_ORGANIZATIONS[2];
 
@@ -72,6 +148,13 @@ export default function ProviderDashboardWowPage() {
   return (
     <div className="min-h-screen bg-[#0a1116] text-[#F7F9FA] pb-24 font-sans">
       <DemoDisclaimerStrip context="Provider OS · Portal de Autogestión Operativa, Reservas y Liquidaciones (Multi-Tenant Aislado)." />
+
+      {toast && (
+        <div className="fixed top-4 right-4 z-50 rounded-2xl border border-emerald-500/40 bg-[#172B21] px-5 py-3 text-xs font-bold text-emerald-300 shadow-2xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
 
       {/* HEADER ELEGANTE CON INDICADORES EN TIEMPO REAL */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0f1b22]/90 backdrop-blur-xl px-6 py-4 shadow-md">
@@ -221,7 +304,10 @@ export default function ProviderDashboardWowPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => alert("Asistencia verificada en pista.")}
+                      onClick={() => {
+                        setTab("reservas");
+                        notify("Check-in de reserva #BK-ANDES-402 verificado en pista.");
+                      }}
                       className="rounded-full bg-white/10 hover:bg-white/20 px-4 py-2 font-bold text-[11px] transition"
                     >
                       Registrar Asistencia
@@ -247,7 +333,10 @@ export default function ProviderDashboardWowPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => alert("Detalle de reserva consultado.")}
+                      onClick={() => {
+                        setTab("reservas");
+                        notify("Abriendo listado completo de reservas activas.");
+                      }}
                       className="rounded-full bg-white/10 hover:bg-white/20 px-4 py-2 font-bold text-[11px] transition"
                     >
                       Consultar Detalle
@@ -267,15 +356,36 @@ export default function ProviderDashboardWowPage() {
                 &ldquo;Observo que tienes alta ocupación los domingos por la mañana pero solo 20% los viernes.
                 Podrías crear una promoción de &lsquo;Viernes de Pista&rsquo; con un 10% de beneficio para atraer alumnos de nivel intermedio.&rdquo;
               </p>
-              <div className="pt-2 flex gap-3">
+              <div className="pt-2 flex flex-wrap gap-3">
                 <button
                   type="button"
-                  onClick={() => alert("Borrador de promoción generado por IA.")}
+                  onClick={() => {
+                    setAiCampaignDraft(
+                      `🔥 VIERNES DE RUTA (${org.commercialName}): 10% OFF en salidas de viernes reservando antes del miércoles con código VIERNES10. Válido para grupos de 2+ riders.`
+                    );
+                    notify("Borrador de campaña promocional generado y listo para compartir.");
+                  }}
                   className="rounded-full bg-[#F2C894] px-4 py-2 text-[#0a1116] font-bold text-xs hover:bg-white transition"
                 >
                   Generar Campaña con IA
                 </button>
               </div>
+              {aiCampaignDraft && (
+                <div className="rounded-2xl border border-emerald-500/30 bg-black/50 p-4 space-y-2">
+                  <p className="text-emerald-300 font-bold">Borrador Listo para WhatsApp / Instagram:</p>
+                  <p className="text-white">{aiCampaignDraft}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(aiCampaignDraft);
+                      notify("Texto promocional copiado al portapapeles.");
+                    }}
+                    className="rounded-full bg-emerald-500 px-3.5 py-1.5 font-extrabold text-[#0a1116]"
+                  >
+                    Copiar Texto
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -319,10 +429,10 @@ export default function ProviderDashboardWowPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => alert("Descargando informe contable consolidado.")}
+                  onClick={handleDownloadAccountingCsv}
                   className="rounded-full bg-emerald-400 px-5 py-2 text-[#0a1116] font-bold text-xs hover:bg-white transition shadow"
                 >
-                  Descargar Reporte Contable
+                  Descargar Reporte Contable (CSV)
                 </button>
               </div>
             </div>
@@ -424,7 +534,10 @@ export default function ProviderDashboardWowPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => alert("Enlace copiado al portapapeles.")}
+                      onClick={() => {
+                        navigator.clipboard?.writeText(`https://anitaxfly-phi.vercel.app/providers/${org.slug}`);
+                        notify("Enlace directo atribuido copiado al portapapeles.");
+                      }}
                       className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] transition ml-2 shrink-0"
                     >
                       Copiar
@@ -440,10 +553,10 @@ export default function ProviderDashboardWowPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => alert("Descargando paquete QR en alta resolución.")}
+                      onClick={() => setQrModalOpen(true)}
                       className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] transition ml-2 shrink-0"
                     >
-                      Descargar QR
+                      Ver / Descargar QR
                     </button>
                   </div>
                 </div>
@@ -656,6 +769,237 @@ export default function ProviderDashboardWowPage() {
           </div>
         )}
 
+        {/* 4. CALENDARIO: DISPONIBILIDAD, CUPOS & VEHÍCULO ESCOBA */}
+        {tab === "calendario" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs animate-fadeIn">
+            <form
+              onSubmit={handleAddDeparture}
+              className="lg:col-span-5 rounded-3xl border border-[#F2C894]/30 bg-[#0f1b22] p-6 space-y-4 shadow-xl"
+            >
+              <div>
+                <span className="text-[10px] font-mono uppercase text-[#F2C894] font-bold">
+                  NUEVA SALIDA PROGRAMADA
+                </span>
+                <h3 className="text-lg font-bold font-serif text-white mt-0.5">
+                  Abrir Fecha, Cupos y Vehículo Escoba
+                </h3>
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Fecha &amp; Hora de Salida</label>
+                <input
+                  type="text"
+                  required
+                  value={newDepForm.date}
+                  onChange={(e) => setNewDepForm({ ...newDepForm, date: e.target.value })}
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                />
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Ruta / Tour</label>
+                <input
+                  type="text"
+                  required
+                  value={newDepForm.route}
+                  onChange={(e) => setNewDepForm({ ...newDepForm, route: e.target.value })}
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Guía Líder</label>
+                  <input
+                    type="text"
+                    value={newDepForm.leadGuide}
+                    onChange={(e) => setNewDepForm({ ...newDepForm, leadGuide: e.target.value })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1 text-gray-300 font-semibold">Cupos Máximos</label>
+                  <input
+                    type="number"
+                    min={2}
+                    max={30}
+                    value={newDepForm.maxSeats}
+                    onChange={(e) => setNewDepForm({ ...newDepForm, maxSeats: Number(e.target.value) })}
+                    className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-[#F2C894] font-mono font-bold"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Vehículo Escoba / Apoyo</label>
+                <input
+                  type="text"
+                  value={newDepForm.sweepVehicle}
+                  onChange={(e) => setNewDepForm({ ...newDepForm, sweepVehicle: e.target.value })}
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full rounded-full bg-[#F2C894] py-3 font-extrabold text-[#0a1116] hover:bg-white transition"
+              >
+                + Publicar Salida en Calendario
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 space-y-3">
+              <h3 className="text-base font-bold font-serif text-white">
+                Salidas Activas &amp; Control de Aforo ({departures.length})
+              </h3>
+              {departures.map((dep) => {
+                const seatsLeft = Math.max(0, dep.maxSeats - dep.bookedSeats);
+                return (
+                  <div key={dep.id} className="rounded-2xl border border-white/10 bg-[#0f1b22] p-5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[11px] font-bold text-[#60BEDA]">{dep.date}</span>
+                        <h4 className="font-bold text-sm text-white">{dep.route}</h4>
+                        <p className="text-[11px] text-gray-400">
+                          Guía: <strong className="text-white">{dep.leadGuide}</strong> · Escoba: {dep.sweepVehicle}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${
+                          dep.open ? "bg-emerald-500/20 text-emerald-300" : "bg-red-500/20 text-red-300"
+                        }`}
+                      >
+                        {dep.open ? `ABIERTA (${seatsLeft} cupos)` : "CERRADA"}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                      <span className="font-mono text-[11px] text-gray-300">
+                        Ocupación: <strong>{dep.bookedSeats}/{dep.maxSeats}</strong> riders
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDepartures((prev) =>
+                              prev.map((d) =>
+                                d.id === dep.id ? { ...d, maxSeats: d.maxSeats + 2 } : d
+                              )
+                            )
+                          }
+                          className="rounded-full bg-white/10 px-3 py-1 font-bold text-white hover:bg-white/20"
+                        >
+                          +2 Cupos
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDepartures((prev) =>
+                              prev.map((d) => (d.id === dep.id ? { ...d, open: !d.open } : d))
+                            );
+                            notify(`Salida "${dep.route}" ${dep.open ? "cerrada" : "reabierta"}.`);
+                          }}
+                          className="rounded-full bg-[#F2C894] px-3.5 py-1 font-extrabold text-[#0a1116] hover:bg-white"
+                        >
+                          {dep.open ? "Cerrar Fecha" : "Reabrir Fecha"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 5. EQUIPO & PERMISOS (GUÍAS, ESCOBA & CERTIFICACIONES) */}
+        {tab === "equipo" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs animate-fadeIn">
+            <form
+              onSubmit={handleAddCrewMember}
+              className="lg:col-span-5 rounded-3xl border border-[#60BEDA]/35 bg-[#0f1b22] p-6 space-y-4 shadow-xl"
+            >
+              <div>
+                <span className="text-[10px] font-mono uppercase text-[#60BEDA] font-bold">
+                  EQUIPO OPERATIVO &amp; GUÍAS
+                </span>
+                <h3 className="text-lg font-bold font-serif text-white mt-0.5">
+                  Agregar Guía, Conductor Escoba o Fotógrafo
+                </h3>
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Nombre Completo *</label>
+                <input
+                  type="text"
+                  required
+                  value={newCrewName}
+                  onChange={(e) => setNewCrewName(e.target.value)}
+                  placeholder="Ej: Santiago Ospina"
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                />
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Rol en Ruta</label>
+                <select
+                  value={newCrewRole}
+                  onChange={(e) => setNewCrewRole(e.target.value)}
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                >
+                  <option value="Guía Líder Certificado">Guía Líder Certificado</option>
+                  <option value="Guía de Ruta & Bilingüe EN/ES">Guía de Ruta &amp; Bilingüe EN/ES</option>
+                  <option value="Conductor Vehículo Escoba & Mecánico">Conductor Vehículo Escoba &amp; Mecánico</option>
+                  <option value="Productor Drone & Video 4K">Productor Drone &amp; Video 4K</option>
+                </select>
+              </div>
+              <div>
+                <label className="block mb-1 text-gray-300 font-semibold">Certificación / Póliza</label>
+                <input
+                  type="text"
+                  value={newCrewCert}
+                  onChange={(e) => setNewCrewCert(e.target.value)}
+                  className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-white"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full rounded-full bg-[#60BEDA] py-3 font-extrabold text-[#0a1116] hover:bg-white transition"
+              >
+                + Vincular Integrante al Equipo
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 space-y-3">
+              <h3 className="text-base font-bold font-serif text-white">
+                Personal Certificado de {org.commercialName} ({crewMembers.length})
+              </h3>
+              {crewMembers.map((m) => (
+                <div key={m.id} className="rounded-2xl border border-white/10 bg-[#0f1b22] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-white">{m.name}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          m.active ? "bg-emerald-500/20 text-emerald-300" : "bg-gray-600/30 text-gray-400"
+                        }`}
+                      >
+                        {m.active ? "ACTIVO" : "INACTIVO"}
+                      </span>
+                    </div>
+                    <p className="text-[#F2C894] font-semibold text-[11px]">{m.role}</p>
+                    <p className="text-gray-400 text-[11px]">{m.cert} · {m.tripsCompleted} salidas completadas</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCrewMembers((prev) =>
+                        prev.map((x) => (x.id === m.id ? { ...x, active: !x.active } : x))
+                      );
+                      notify(`Estado de ${m.name} actualizado.`);
+                    }}
+                    className="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 font-bold text-white hover:bg-white/15 shrink-0"
+                  >
+                    {m.active ? "Pausar Turno" : "Activar Turno"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* RESERVAS DE TOURS EN VIVO + CONSTRUCTOR DE TOURS MULTI-DÍA */}
         {(tab === "inicio" || tab === "reservas" || tab === "experiencias") && (
           <div className="mt-8 space-y-8">
@@ -665,6 +1009,29 @@ export default function ProviderDashboardWowPage() {
         )}
 
       </div>
+
+      {/* QR ATTRIBUTION MODAL */}
+      {qrModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-3xl border border-[#F2C894]/40 bg-[#0f1b22] p-6 text-center space-y-4 text-xs shadow-2xl">
+            <QrCode className="w-20 h-20 text-[#F2C894] mx-auto" />
+            <h3 className="text-lg font-bold font-serif text-white">QR Oficial de Atribución Directa</h3>
+            <p className="text-gray-300">
+              Comparte este código en mostrador, cascos o Instagram para pagar solo <strong>{currentPlan === "partner" ? "8%" : currentPlan === "pro" ? "4%" : "2%"}</strong> de comisión.
+            </p>
+            <div className="rounded-xl bg-black/50 border border-white/10 p-2.5 font-mono text-[11px] text-emerald-300 break-all">
+              https://anitaxfly-phi.vercel.app/providers/{org.slug}
+            </div>
+            <button
+              type="button"
+              onClick={() => setQrModalOpen(false)}
+              className="w-full rounded-full bg-[#F2C894] py-2.5 font-extrabold text-[#0a1116]"
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

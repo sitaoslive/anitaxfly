@@ -24,8 +24,10 @@ import { EXPERIENCES_CATALOG } from "@/lib/data/demo-catalog";
 import { INITIAL_TOURS_CATALOG } from "@/lib/domain/tours-and-upsells";
 import { formatCop } from "@/lib/domain/types";
 import {
+  INITIAL_LIVE_BOOKINGS,
   INITIAL_LIVE_PRODUCTS,
   INITIAL_LIVE_SPONSORSHIPS,
+  LiveBookingOrderRecord,
   LiveBrandProduct,
   LiveSponsorshipDeal,
   STORAGE_KEYS,
@@ -78,12 +80,11 @@ export default function BrandDashboardPage() {
     autoActivate: true,
   });
 
-  // Live Orders State
-  const [orders, setOrders] = useState([
-    { id: "ORD-8821", customer: "Camilo Rodríguez", item: "Casco Dual Sport Carbono", totalCop: 980000, status: "paid", tracking: "" },
-    { id: "ORD-8819", customer: "Valeria Gómez", item: "Guantes Cuero Protecciones CE", totalCop: 240000, status: "shipped", tracking: "SERVIENTREGA-9981204" },
-  ]);
-  const [trackingInputs, setTrackingInputs] = useState<Record<string, string>>({});
+  // Live Shop Orders Count (synced with /api/bookings)
+  const [liveShopOrdersCount, setLiveShopOrdersCount] = useState<number>(
+    INITIAL_LIVE_BOOKINGS.filter((b) => b.kind === "shop_order").length
+  );
+  const [onlySelectedBrand, setOnlySelectedBrand] = useState<boolean>(false);
 
   // Test Rides State
   const [testRides, setTestRides] = useState([
@@ -111,6 +112,22 @@ export default function BrandDashboardPage() {
           const merged = mergeById(d.products, localProds);
           setProducts(merged);
           writeClientMirror(STORAGE_KEYS.products, merged);
+        }
+      })
+      .catch(() => {});
+
+    const localBookings = readClientMirror<LiveBookingOrderRecord[]>(
+      STORAGE_KEYS.bookings,
+      INITIAL_LIVE_BOOKINGS
+    );
+    setLiveShopOrdersCount(localBookings.filter((b) => b.kind === "shop_order").length);
+
+    fetch("/api/bookings")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.bookings)) {
+          const merged = mergeById(d.bookings, localBookings);
+          setLiveShopOrdersCount(merged.filter((b) => b.kind === "shop_order").length);
         }
       })
       .catch(() => {});
@@ -223,14 +240,6 @@ export default function BrandDashboardPage() {
     }
   };
 
-  const handleDispatchOrder = (orderId: string) => {
-    const code = trackingInputs[orderId] || `ENVIA-${Date.now().toString().slice(-6)}`;
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: "shipped", tracking: code } : o))
-    );
-    notify(`Pedido ${orderId} marcado como despachado con guía ${code}.`);
-  };
-
   return (
     <div className="min-h-screen bg-[#0a1116] text-[#F7F9FA] pb-24 font-sans">
       <DemoDisclaimerStrip context="Brand OS · Carga productos en vivo a la Tienda (/shop), Marketplace (/explore), App (/app) y Patrocina Tours/Clases/Vuelos." />
@@ -284,6 +293,12 @@ export default function BrandDashboardPage() {
               <ExternalLink className="w-3 h-3" />
             </Link>
             <Link
+              href="/sponsor/dashboard"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-white hover:bg-white/10 transition"
+            >
+              Sponsor OS
+            </Link>
+            <Link
               href="/explore"
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-white hover:bg-white/10 transition"
             >
@@ -299,7 +314,7 @@ export default function BrandDashboardPage() {
           {[
             { id: "comercio", label: `Mis Productos en Venta (${products.length})`, icon: Store },
             { id: "patrocinios", label: `Patrocinar Tours/Clases/Vuelos (${sponsorships.length})`, icon: Award },
-            { id: "pedidos", label: `Pedidos & Envíos (${orders.length})`, icon: Truck },
+            { id: "pedidos", label: `Pedidos & Envíos (${liveShopOrdersCount})`, icon: Truck },
             { id: "leads", label: "Test Rides & Prospectos", icon: Users },
             { id: "overview", label: "Resumen Financiero", icon: BarChart3 },
           ].map((item) => {
@@ -343,8 +358,24 @@ export default function BrandDashboardPage() {
               </button>
             </div>
 
+            <div className="flex items-center justify-between">
+              <span className="text-gray-400">
+                Mostrando {onlySelectedBrand ? `solo productos de ${brand.name}` : "todo el catálogo de marcas"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setOnlySelectedBrand((v) => !v)}
+                className="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 font-bold text-white hover:bg-white/10"
+              >
+                {onlySelectedBrand ? "Ver Todas las Marcas" : `Filtrar solo ${brand.name}`}
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {products.map((prod) => {
+              {(onlySelectedBrand
+                ? products.filter((p) => p.brandName.toLowerCase().includes(brand.name.toLowerCase()) || p.brandId === brand.id)
+                : products
+              ).map((prod) => {
                 const netPayout = Math.round(prod.priceCop * (1 - prod.commissionPct / 100));
                 return (
                   <div key={prod.id} className="rounded-3xl border border-white/10 bg-[#0f1b22] overflow-hidden flex flex-col justify-between shadow-xl">

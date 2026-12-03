@@ -21,6 +21,7 @@ const PROTECTED_ROUTES = [
   { prefix: "/pilot", allowedRoles: ["pilot", "super_admin", "founder"] },
   { prefix: "/instructor", allowedRoles: ["instructor", "super_admin", "founder"] },
   { prefix: "/brand/dashboard", allowedRoles: ["brand_admin", "store_manager", "super_admin", "founder"] },
+  { prefix: "/sponsor/dashboard", allowedRoles: ["sponsor", "brand_admin", "super_admin", "founder"] },
   { prefix: "/provider/dashboard", allowedRoles: ["pilot", "instructor", "tour_operator", "super_admin", "founder"] },
   { prefix: "/passport", allowedRoles: ["customer", "super_admin", "founder", "pilot", "instructor"] },
 ];
