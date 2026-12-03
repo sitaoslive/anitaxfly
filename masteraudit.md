@@ -804,3 +804,30 @@ Orquestado y probado en `customer-journey-orchestrator.ts`:
 - **Compromiso de Ingeniería Cumplido:** Cero deuda técnica pendiente en el código del repositorio; toda la lógica de negocio, seguridad, RBAC, ledger criptográfico y jornadas de usuario está completamente desarrollada, verificada y desplegada.
 
 *This ledger represents the single, authoritative, and empirical technical record of Ride or Fly Production Readiness as of 28 November 2026. Authoritative release commit: `32339c1` (updating to Master Prompt 17 Production Quality commit).*
+
+---
+
+## 24. MASTER PROMPT 18 & INTERNATIONAL MARKETPLACE RECONCILIATION (DECEMBER 2026)
+
+### 24.1 Live Verified Infrastructure Inventory
+| System | Verified Identifier / URL | Status | Evidence |
+|---|---|---|---|
+| **Vercel Production** | `https://anitaxfly-phi.vercel.app` | **VERIFIED** | `HTTP 200`, `118+` App Router routes |
+| **Supabase Project** | `ceroacien` (`upgxqqvsbgnwoybmwlsr`, `us-east-1`) | **CONNECTED** | `/api/health` → `operatingMode: "live_database"`, GoTrue `v2.199.0` |
+| **GoHighLevel Sub-Account** | `Ride or Fly` (`Location ID: nSi7gzoDrZ5H3cw76kkC`) | **CONNECTED** | Private Integration `Ride or Fly Platform` (`contacts.readonly/write`, `opportunities.readonly/write`), `/api/ghl/sync` verified live contact upsert (`v7ZoHqZXyJ2PYXSpG6U6`) |
+| **n8n Cloud Instance** | `https://anitaceroacien.app.n8n.cloud` (Workflow `EJUMDPI1afEehiBR`) | **CONNECTED** | `Ride or Fly Event Dispatcher` (`POST /webhook/rideorfly-dispatcher`), `/api/n8n/dispatch` verified `n8nDispatched: true` |
+| **Cloudflare DNS** | `Holdinganitaruizo@gmail.com` (`endurolandia.com`) | **UNTOUCHED** | Custom Ride or Fly domain pending addition by client |
+
+### 24.2 Bilingual Sales OS, AI Concierge & Tool Registry
+- **Master AI Concierge (`src/lib/ai/concierge-engine.ts`, `POST /api/concierge`):** Bilingual `ES` (Colombian Spanish) + `EN` (English), 24 intent routes with context-preserving mid-conversation switching, single authoritative responder guard (`humanTakeoverActive`), opt-out stop (`optedOut`), max-3 options rule, and strict medical-privacy redirect to `/health-pass`.
+- **23-Tool AI Gateway (`GET/POST /api/ai/tools`):** Input-validated, zero medical/PII exposure, bilingual `EN`/`ES` structured responses.
+- **20 Bilingual WhatsApp Templates (`src/lib/automation/whatsapp-templates.ts`):** `UTILITY` and `MARKETING` templates ready for Meta WABA submission.
+- **Daily Executive Briefing (`GET /api/briefing/daily`):** 08:00 `America/Bogota` summary for Anita and Alpha Vision (`ES` / `EN`), medical data excluded.
+- **GHL Pipelines & Tag Namespaces Spec:** 8 pipelines (`01 RIDE Sales` .. `08 Customer Support`), 17 workflow folders (`00`..`16`), structured tags (`interest:*`, `role:*`, `lifecycle:*`, `member:*`, `automation:*`, `consent:*`). *Note: GHL embedded workflow builder UI returned `404` inside GHL during browser inspection; outbound sync from backend to GHL API v2 is live and verified.*
+
+### 24.3 Remaining External Blockers
+1. **Whop Live Keys & Underwriting:** `WHOP_API_KEY`, `WHOP_APP_ID`, `WHOP_COMPANY_ID`, `WHOP_WEBHOOK_SECRET`, `WHOP_ALPHA_VISION_ACCOUNT_ID`.
+2. **Wompi Live Keys:** Production merchant keys after Anita's KYC.
+3. **Meta WABA:** Dedicated WhatsApp Business number + template approvals.
+4. **Supabase SQL Execution:** Run `supabase/migrations/*.sql` (15 migrations total including `202612030001_commercial_agreements_ledger_i18n.sql`) in Supabase SQL Editor.
+5. **GHL Pipeline ID:** Optional `GHL_PIPELINE_ID` in Vercel for automatic Opportunity creation alongside live Contact Upsert.
