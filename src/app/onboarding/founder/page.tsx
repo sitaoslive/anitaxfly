@@ -241,10 +241,7 @@ export default function FounderBusinessLaunchStudioPage() {
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
 
   // Team Delegation State
-  const [delegations, setDelegations] = useState([
-    { id: "del-1", name: "Dra. Natalia Gómez", role: "Abogada", module: "12. Legal & Waivers", email: "natalia@juridico.co", status: "Enviado" },
-    { id: "del-2", name: "Carlos Restrepo", role: "Contador", module: "01. Mi Empresa & 13. Pagos", email: "carlos@contadores.co", status: "Completado" },
-  ]);
+  const [delegations, setDelegations] = useState<{id:string; name:string; role:string; module:string; email:string; status:string}[]>([]);
   const [newDelName, setNewDelName] = useState("");
   const [newDelEmail, setNewDelEmail] = useState("");
   const [newDelRole, setNewDelRole] = useState("Contador");
@@ -263,7 +260,7 @@ export default function FounderBusinessLaunchStudioPage() {
       .then((res) => res.json())
       .then((data) => {
         if (data?.config) {
-          const merged = { ...data.config, ...local };
+          const merged = { ...local, ...data.config };
           setConfig(merged);
         }
       })
@@ -281,17 +278,18 @@ export default function FounderBusinessLaunchStudioPage() {
     setSaving(true);
     const updated = { ...config, updatedAt: new Date().toISOString() };
     setConfig(updated);
-    writeClientMirror(STORAGE_KEYS.founder, updated);
+    // Avoid storing founder financial information in browser storage.
 
     try {
-      await fetch("/api/founder/onboarding", {
+      const response = await fetch("/api/founder/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ config: updated }),
       });
-      notify("¡Cambios guardados permanentemente! Tu progreso se sincronizó en toda la plataforma.");
+      if (!response.ok) throw new Error("No se pudo guardar en el servidor");
+      notify("El servidor recibió tus cambios. La persistencia definitiva requiere verificación.");
     } catch {
-      notify("Guardado localmente en tu sesión.");
+      notify("No se confirmó el guardado. Conservamos los cambios en pantalla; vuelve a intentarlo.");
     } finally {
       setSaving(false);
     }
@@ -317,32 +315,32 @@ export default function FounderBusinessLaunchStudioPage() {
   const activeMod = FOUNDER_MODULES.find((m) => m.id === editingModuleId) || FOUNDER_MODULES[0];
 
   return (
-    <div className="min-h-screen bg-[#19201E] text-[#FCFBF7] font-sans pb-24">
-      <DemoDisclaimerStrip context="Founder Business Launch Studio · Todos los 16 módulos son 100% editables con guardado real." />
+    <div className="min-h-screen bg-[#000000] text-[#FCFBF7] font-sans pb-24">
+      <DemoDisclaimerStrip context="Founder Business Launch Studio · Configuración asistida · verifica el guardado antes de cerrar." />
 
       {toast && (
-        <div className="fixed top-4 right-4 z-50 rounded-2xl border border-emerald-500/40 bg-[#172B21] px-5 py-3 text-xs font-bold text-emerald-300 shadow-2xl flex items-center gap-2">
+        <div className="fixed top-4 right-4 z-50 rounded-2xl border border-emerald-500/40 bg-[#161616] px-5 py-3 text-xs font-bold text-emerald-300 shadow-2xl flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{toast}</span>
         </div>
       )}
 
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#172B21]/95 backdrop-blur-xl px-6 py-4 shadow-xl">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#161616]/95 backdrop-blur-xl px-6 py-4 shadow-xl">
         <div className="mx-auto max-w-7xl flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#D1B77A] text-[#172B21] flex items-center justify-center font-bold shadow-md">
+            <div className="w-11 h-11 rounded-2xl bg-[#FF6A00] text-[#161616] flex items-center justify-center font-bold shadow-md">
               <Compass className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg md:text-xl font-bold font-serif text-white">Founder Launch Studio (Anita)</h1>
+                <h1 className="text-lg md:text-xl font-bold font-serif text-white">ADVENTURE START · Anita</h1>
                 <span className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-mono font-bold">
                   {completedCount}/16 LISTOS ({progressPct}%)
                 </span>
               </div>
               <p className="text-xs text-gray-300">
-                Haz clic en cualquiera de los 16 bloques a la izquierda para llenar y guardar tus datos reales.
+                Tu negocio, paso a paso. Comienza con el primer bloque pendiente.
               </p>
             </div>
           </div>
@@ -359,7 +357,7 @@ export default function FounderBusinessLaunchStudioPage() {
             </button>
             <Link
               href="/admin/super"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#D1B77A] px-4 py-2 text-xs font-extrabold text-[#172B21] hover:bg-white transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6A00] px-4 py-2 text-xs font-extrabold text-[#161616] hover:bg-white transition"
             >
               Super Admin <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -368,13 +366,13 @@ export default function FounderBusinessLaunchStudioPage() {
       </header>
 
       {/* Tabs */}
-      <div className="border-b border-white/10 bg-[#12221A] px-6 py-2.5">
+      <div className="border-b border-white/10 bg-[#101010] px-6 py-2.5">
         <div className="mx-auto max-w-7xl flex items-center gap-2 overflow-x-auto text-xs font-bold">
           <button
             type="button"
             onClick={() => setActiveTab("modules")}
             className={`rounded-xl px-4 py-2 transition ${
-              activeTab === "modules" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300 hover:text-white"
+              activeTab === "modules" ? "bg-[#FF6A00] text-[#161616]" : "bg-white/5 text-gray-300 hover:text-white"
             }`}
           >
             1. Configurar los 16 Módulos (Interactivo)
@@ -383,7 +381,7 @@ export default function FounderBusinessLaunchStudioPage() {
             type="button"
             onClick={() => setActiveTab("delegate")}
             className={`rounded-xl px-4 py-2 transition ${
-              activeTab === "delegate" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300 hover:text-white"
+              activeTab === "delegate" ? "bg-[#FF6A00] text-[#161616]" : "bg-white/5 text-gray-300 hover:text-white"
             }`}
           >
             2. Delegar a Contador / Abogado / Equipo ({delegations.length})
@@ -392,7 +390,7 @@ export default function FounderBusinessLaunchStudioPage() {
             type="button"
             onClick={() => setActiveTab("preview")}
             className={`rounded-xl px-4 py-2 transition ${
-              activeTab === "preview" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300 hover:text-white"
+              activeTab === "preview" ? "bg-[#FF6A00] text-[#161616]" : "bg-white/5 text-gray-300 hover:text-white"
             }`}
           >
             3. Vista Previa en Vivo de Tu Web
@@ -417,13 +415,13 @@ export default function FounderBusinessLaunchStudioPage() {
                     onClick={() => setEditingModuleId(mod.id)}
                     className={`w-full text-left rounded-2xl border p-3.5 transition flex items-center justify-between gap-3 ${
                       isSelected
-                        ? "border-[#D1B77A] bg-[#172B21] shadow-lg"
+                        ? "border-[#FF6A00] bg-[#161616] shadow-lg"
                         : "border-white/10 bg-black/30 hover:border-white/25"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                        isSelected ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-[#D1B77A]"
+                        isSelected ? "bg-[#FF6A00] text-[#161616]" : "bg-white/5 text-[#FF6A00]"
                       }`}>
                         <Icon className="w-4 h-4" />
                       </div>
@@ -449,11 +447,11 @@ export default function FounderBusinessLaunchStudioPage() {
             {/* RIGHT: WORKING FORM FOR THE SELECTED MODULE */}
             <form
               onSubmit={handleSaveConfig}
-              className="lg:col-span-7 sticky top-24 rounded-3xl border border-[#D1B77A]/35 bg-[#172B21] p-6 sm:p-8 shadow-2xl space-y-6 text-xs"
+              className="lg:col-span-7 sticky top-24 rounded-3xl border border-[#FF6A00]/35 bg-[#161616] p-6 sm:p-8 shadow-2xl space-y-6 text-xs"
             >
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
                 <div>
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#D1B77A] font-bold">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#FF6A00] font-bold">
                     MÓDULO {activeMod.num} DE 16 · GUÍA DE QUÉ LLENAR
                   </span>
                   <h2 className="text-2xl font-serif font-bold text-white mt-1">{activeMod.title}</h2>
@@ -464,7 +462,7 @@ export default function FounderBusinessLaunchStudioPage() {
                 </div>
                 <Link
                   href={activeMod.deepLink}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-black/30 px-3.5 py-2 text-[11px] font-bold text-[#D1B77A] hover:bg-black/50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-black/30 px-3.5 py-2 text-[11px] font-bold text-[#FF6A00] hover:bg-black/50"
                 >
                   {activeMod.deepLinkLabel} <ExternalLink className="w-3.5 h-3.5" />
                 </Link>
@@ -600,7 +598,7 @@ export default function FounderBusinessLaunchStudioPage() {
                     </div>
                     <p className="text-gray-300">
                       Para editar precios, fotos, descripciones e inclusiones de cada curso individualmente, abre{" "}
-                      <Link href="/admin/super" className="text-[#D1B77A] underline font-bold">
+                      <Link href="/admin/super" className="text-[#FF6A00] underline font-bold">
                         Super Admin → Catálogo & Imágenes (Editable)
                       </Link>.
                     </p>
@@ -660,7 +658,7 @@ export default function FounderBusinessLaunchStudioPage() {
                       </p>
                       <Link
                         href="/admin/partners"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#D1B77A] px-4 py-2 font-extrabold text-[#172B21]"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#FF6A00] px-4 py-2 font-extrabold text-[#161616]"
                       >
                         Ir a Enviar Invitaciones Ahora →
                       </Link>
@@ -687,7 +685,7 @@ export default function FounderBusinessLaunchStudioPage() {
                         type="checkbox"
                         checked={config.storeEnabled}
                         onChange={(e) => setConfig({ ...config, storeEnabled: e.target.checked })}
-                        className="accent-[#D1B77A] w-4 h-4"
+                        className="accent-[#FF6A00] w-4 h-4"
                       />
                       <div>
                         <p className="font-bold text-white">Habilitar Tienda Oficial y Productos de Marcas en Web y App</p>
@@ -695,7 +693,7 @@ export default function FounderBusinessLaunchStudioPage() {
                       </div>
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      <Link href="/brand/dashboard" className="rounded-full bg-[#D1B77A] px-4 py-2 font-extrabold text-[#172B21]">
+                      <Link href="/brand/dashboard" className="rounded-full bg-[#FF6A00] px-4 py-2 font-extrabold text-[#161616]">
                         Agregar Productos (Brand OS) →
                       </Link>
                       <Link href="/shop" className="rounded-full border border-white/20 px-4 py-2 font-bold text-white">
@@ -711,7 +709,7 @@ export default function FounderBusinessLaunchStudioPage() {
                     <p className="text-gray-300">
                       Las marcas pueden patrocinar específicamente un tour, una clase de Cero a Cien o un vuelo de Skyfly. Al aprobar el patrocinio, aparece el sello oficial de la marca en esa experiencia.
                     </p>
-                    <Link href="/sponsorships" className="inline-flex items-center gap-1.5 rounded-full bg-[#D1B77A] px-4 py-2 font-extrabold text-[#172B21]">
+                    <Link href="/sponsorships" className="inline-flex items-center gap-1.5 rounded-full bg-[#FF6A00] px-4 py-2 font-extrabold text-[#161616]">
                       Abrir Sponsorship Marketplace →
                     </Link>
                   </div>
@@ -877,7 +875,7 @@ export default function FounderBusinessLaunchStudioPage() {
                       const next = FOUNDER_MODULES[(idx + 1) % FOUNDER_MODULES.length];
                       setEditingModuleId(next.id);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#D1B77A] px-5 py-2.5 font-extrabold text-[#172B21] hover:bg-white transition"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#FF6A00] px-5 py-2.5 font-extrabold text-[#161616] hover:bg-white transition"
                   >
                     Siguiente Módulo <ArrowRight className="w-4 h-4" />
                   </button>
@@ -890,7 +888,7 @@ export default function FounderBusinessLaunchStudioPage() {
         {/* TAB 2: TEAM DELEGATION */}
         {activeTab === "delegate" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
-            <form onSubmit={handleAddDelegation} className="lg:col-span-5 rounded-3xl border border-white/10 bg-[#172B21] p-6 space-y-4">
+            <form onSubmit={handleAddDelegation} className="lg:col-span-5 rounded-3xl border border-white/10 bg-[#161616] p-6 space-y-4">
               <h2 className="text-lg font-bold font-serif text-white">Delegar Sección a un Colaborador</h2>
               <p className="text-gray-300">
                 No tienes que llenar todo sola. Asigna un módulo específico a tu contador, abogado o coordinador.
@@ -946,16 +944,16 @@ export default function FounderBusinessLaunchStudioPage() {
                   </select>
                 </div>
               </div>
-              <button type="submit" className="w-full rounded-full bg-[#D1B77A] py-2.5 font-extrabold text-[#172B21] hover:bg-white">
+              <button type="submit" className="w-full rounded-full bg-[#FF6A00] py-2.5 font-extrabold text-[#161616] hover:bg-white">
                 <Plus className="w-4 h-4 inline mr-1" /> Crear Enlace de Delegación
               </button>
             </form>
 
             <div className="lg:col-span-7 space-y-3">
               {delegations.map((d) => (
-                <div key={d.id} className="rounded-2xl border border-white/10 bg-[#172B21] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div key={d.id} className="rounded-2xl border border-white/10 bg-[#161616] p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-bold text-white">{d.name} · <span className="text-[#D1B77A]">{d.role}</span></p>
+                    <p className="font-bold text-white">{d.name} · <span className="text-[#FF6A00]">{d.role}</span></p>
                     <p className="text-gray-400">{d.email} · Módulo: <strong>{d.module}</strong></p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -984,20 +982,20 @@ export default function FounderBusinessLaunchStudioPage() {
         {/* TAB 3: LIVE PREVIEW */}
         {activeTab === "preview" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#172B21] p-4 text-xs">
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#161616] p-4 text-xs">
               <span className="font-bold text-white">Vista Previa Real de tu Marketplace (/explore)</span>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setPreviewDevice("desktop")}
-                  className={`rounded-lg px-3 py-1.5 font-bold flex items-center gap-1 ${previewDevice === "desktop" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300"}`}
+                  className={`rounded-lg px-3 py-1.5 font-bold flex items-center gap-1 ${previewDevice === "desktop" ? "bg-[#FF6A00] text-[#161616]" : "bg-white/5 text-gray-300"}`}
                 >
                   <Laptop className="w-3.5 h-3.5" /> Desktop
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewDevice("mobile")}
-                  className={`rounded-lg px-3 py-1.5 font-bold flex items-center gap-1 ${previewDevice === "mobile" ? "bg-[#D1B77A] text-[#172B21]" : "bg-white/5 text-gray-300"}`}
+                  className={`rounded-lg px-3 py-1.5 font-bold flex items-center gap-1 ${previewDevice === "mobile" ? "bg-[#FF6A00] text-[#161616]" : "bg-white/5 text-gray-300"}`}
                 >
                   <Smartphone className="w-3.5 h-3.5" /> Móvil
                 </button>
